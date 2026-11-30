@@ -1,10 +1,11 @@
 import type { FinishedGame } from '../go/finished';
 import { Level, MAX_RATING, MIN_RATING, startingRating } from '../go/rating';
 import { Color, newGame } from '../go/rules';
-import { Account, ApiError, EventRow, GameRow, NewReport, Player, RecordCursor, RecordRow } from '../net/api';
-import { MatchSync } from '../net/match';
-import { RULES_VERSION, SealedEvent, Summary } from '../online/log';
-import type { OnlineBackend } from '../screens/onlineMatch';
+import { Account, ApiError, KeptCursor, KeptRow, NewReport, PushDevice } from '../net/api';
+import { EventRow, GameRow, GoPlayer, RecordCursor, RecordRow } from '../games/go/online/api';
+import { MatchSync } from '../games/go/online/match';
+import { RULES_VERSION, SealedEvent, Summary } from '../games/go/online/log';
+import type { OnlineBackend } from '../games/go/onlineMatch';
 
 // Ids are UUIDs, as on the server: the records of finished games name them, and the phone reads only those.
 export const ME = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -25,6 +26,10 @@ export class FakeOnline implements OnlineBackend {
   forAccount(_owner: string) {
     return this;
   }
+  /** The fake serves every game's calls itself. */
+  extend() {
+    return this;
+  }
   async account() {
     return this.identity;
   }
@@ -34,7 +39,7 @@ export class FakeOnline implements OnlineBackend {
       this.accountWatchers.delete(on);
     };
   }
-  async sendCode(_email: string) {
+  async sendCode(_email: string, _scheme: string) {
     this.reach();
   }
   async verifyCode(email: string, code: string) {
@@ -43,11 +48,21 @@ export class FakeOnline implements OnlineBackend {
     this.identity = { id: ME, email };
     this.accountWatchers.forEach((on) => on(this.identity));
   }
+  /** The push addresses saved, by address. */
+  devices = new Map<string, PushDevice>();
+  async saveDevice(d: PushDevice) {
+    this.reach();
+    this.devices.set(d.token, d);
+  }
+  async forgetDevice(token: string) {
+    this.reach();
+    this.devices.delete(token);
+  }
   async signOut() {
     this.identity = null;
     this.accountWatchers.forEach((on) => on(null));
   }
-  people: Player[] = [
+  people: GoPlayer[] = [
     { id: ME, name: 'John Doe', rating: null, rated_games: 0, avatar: null, level: null, rating_since: null },
     { id: PEER, name: 'Jane Doe', rating: null, rated_games: 0, avatar: '🦉', level: null, rating_since: null },
   ];
@@ -66,10 +81,13 @@ export class FakeOnline implements OnlineBackend {
     this.reach();
     return this.identity && this.joined ? { ...this.player(this.identity.id) } : null;
   }
-  async register(name: string, code: string) {
+  async register(name: string, code: string, avatar?: string | null) {
     this.reach();
     if (code !== 'family') throw new ApiError('wrong_family_code', 'wrong_family_code');
+    if (avatar && this.people.some((p) => p.id !== ME && p.avatar === avatar) && this.player(ME).avatar !== avatar)
+      throw new ApiError('avatar_taken', 'avatar_taken');
     this.claim(name);
+    if (avatar !== undefined) this.player(ME).avatar = avatar;
     this.player(ME).name = name;
     this.joined = true;
   }
@@ -99,6 +117,26 @@ export class FakeOnline implements OnlineBackend {
       .slice(0, limit)
       .map(({ id, record, uploaded_at }) => ({ id, record: structuredClone(record), uploaded_at }));
   }
+  /** Every game but Go's finished games each account keeps, in the order the server kept them. */
+  kept: (KeptRow & { player: string })[] = [];
+  async keepRecord(r: object) {
+    this.reach();
+    if (!this.joined) throw new ApiError('not_a_player', 'not_a_player');
+    const { id } = r as { id: string };
+    if (this.kept.some((k) => k.id === id)) return;
+    this.keptAt += 1000;
+    this.kept.push({ id, player: this.identity!.id, record: structuredClone(r), uploaded_at: new Date(this.keptAt).toISOString() });
+  }
+  async myKeptRecords(after: KeptCursor | null, limit = 100) {
+    this.reach();
+    if (!this.joined) throw new ApiError('not_a_player', 'not_a_player');
+    const by = this.identity!.id;
+    return this.kept
+      .filter((r) => r.player === by)
+      .filter((r) => !after || r.uploaded_at > after.uploadedAt || (r.uploaded_at === after.uploadedAt && r.id > after.id))
+      .slice(0, limit)
+      .map(({ id, record, uploaded_at }) => ({ id, record: structuredClone(record), uploaded_at }));
+  }
   async setMyLevel(level: Level, since: string) {
     this.reach();
     if (!this.joined) throw new ApiError('not_a_player', 'not_a_player');
@@ -118,19 +156,29 @@ export class FakeOnline implements OnlineBackend {
     const sum = rated.reduce((s, r) => s + r.record.meta.rating!.after - r.record.meta.rating!.before, startingRating(p.level));
     Object.assign(p, { rating: Math.min(MAX_RATING, Math.max(MIN_RATING, sum)), rated_games: rated.length });
   }
+  async takenAvatars() {
+    return this.people.filter((p) => p.id !== ME && p.avatar).map((p) => p.avatar!);
+  }
   async setMyAvatar(avatar: string | null) {
+    if (avatar && this.people.some((p) => p.id !== ME && p.avatar === avatar) && this.player(ME).avatar !== avatar)
+      throw new ApiError('avatar_taken', 'avatar_taken');
     Object.assign(this.player(ME), { avatar });
   }
   async players(ids: readonly string[]) {
     return this.people.filter((p) => ids.includes(p.id)).map((p) => ({ ...p }));
   }
   async seenPlayers(me: string) {
-    return this.people.filter((p) => p.id !== me && p.last_seen_at).map((p) => ({ ...p }));
+    return this.people.filter((p) => p.id !== me).map((p) => ({ ...p }));
   }
-  async touchPresence() {
+  /** The game each `bePresent` said was on screen. */
+  present: (string | null)[] = [];
+  async bePresent(game: string | null) {
+    this.present.push(game);
     this.reach();
-    this.player(ME).last_seen_at = new Date().toISOString();
-    return new Date().toISOString();
+    // `Date.now`, which tests may move on, rather than `new Date()`, which ignores that.
+    const now = new Date(Date.now()).toISOString();
+    this.player(ME).last_seen_at = now;
+    return now;
   }
   async askToPlay(player: string, size: number, color: Color, handicap = 0) {
     const id = this.create(ME, size, color, handicap);
@@ -177,8 +225,13 @@ export class FakeOnline implements OnlineBackend {
       head_hash: event.hash,
       black_accepted: accepted('black'),
       white_accepted: accepted('white'),
+      put_away_at: null,
       updated_at: new Date().toISOString(),
     });
+    this.notify(id);
+  }
+  async putAwayGame(id: string, away: boolean) {
+    this.games.set(id, { ...this.games.get(id)!, put_away_at: away ? new Date(Date.now()).toISOString() : null });
     this.notify(id);
   }
   async disputeGame(id: string, n: number, reason: string) {

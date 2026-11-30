@@ -1,0 +1,317 @@
+{
+  "format": 1,
+  "id": "00000000-0000-4000-8000-000000000000",
+  "game": "gomoku",
+  "rules": 1,
+  "mode": "bot",
+  "startedAt": "2026-11-22T18:00:00.000Z",
+  "endedAt": "2026-11-22T18:03:10.000Z",
+  "utcOffset": 120,
+  "app": {
+    "build": "kiban",
+    "variant": "local",
+    "version": "1.0.0",
+    "versionCode": 500
+  },
+  "install": "11111111-1111-4111-8111-111111111111",
+  "seats": {
+    "black": {
+      "kind": "you",
+      "name": "Tester",
+      "avatar": "fox",
+      "player": "p-1"
+    },
+    "white": {
+      "kind": "bot",
+      "seed": 11
+    }
+  },
+  "you": "black",
+  "moves": [
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 112
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 111
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 97
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 127
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 143
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 126
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 128
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 96
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 81
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 141
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 156
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 113
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 155
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 99
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 85
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 157
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 142
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 114
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 170
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 184
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 140
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 125
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 109
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 124
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 123
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 95
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 185
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 200
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 79
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 173
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 189
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 110
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 82
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 80
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 65
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 138
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 152
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 67
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 49
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 33
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 64
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 94
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 93
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 51
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 83
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 84
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 69
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 78
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 62
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 63
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 107
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 121
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 139
+    },
+    {
+      "color": "white",
+      "kind": "play",
+      "point": 171
+    },
+    {
+      "color": "black",
+      "kind": "play",
+      "point": 91
+    }
+  ],
+  "moveTimes": [
+    0, 3500, 7000, 10500, 14000, 17500, 21000, 24500, 28000, 31500, 35000, 38500, 42000, 45500, 49000, 52500, 56000, 59500, 63000, 66500,
+    70000, 73500, 77000, 80500, 84000, 87500, 91000, 94500, 98000, 101500, 105000, 108500, 112000, 115500, 119000, 122500, 126000, 129500,
+    133000, 136500, 140000, 143500, 147000, 150500, 154000, 157500, 161000, 164500, 168000, 171500, 175000, 178500, 182000, 185500, 189000
+  ],
+  "final": ".................................w...............b.w..........bwbb.w.b........wbwbbbwb.....b.bwwwb.w.......b.bwwbww......w.bwwwwb.........wbbwbb........b..bbw............bw.w..........wb...b..........w........................ w",
+  "result": {
+    "winner": "black",
+    "reason": "five"
+  }
+}

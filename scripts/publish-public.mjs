@@ -9,12 +9,12 @@
  *
  * Agents may run the dry run; publishing is the owner's step, after reading it.
  * Names and addresses that must never be published, such as the owner's full name or employer, come
- * from `git config shoutan.privateTerms` (comma-separated), so they stay out of the source too.
- * The public identity comes from `git config shoutan.publicAuthor` ("Name <id+username@users.noreply.github.com>").
+ * from `git config kiban.privateTerms` (comma-separated), so they stay out of the source too.
+ * The public identity comes from `git config kiban.publicAuthor` ("Name <id+username@users.noreply.github.com>").
  * The commit is built with git's plumbing from the private commit's tree, so no files are written.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,11 +30,14 @@ const FORBIDDEN = [
   [/AKIA[0-9A-Z]{16}/, 'an AWS key'],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
   [/[a-z0-9]{20}\.supabase\.co/, 'a hosted Supabase address'],
-  // Joined here so this file, which is published, doesn't hold the name itself.
-  [new RegExp(['shoutan', 'private'].join('-')), 'the private repository’s name'],
+  // Joined here so this file, which is published, doesn't hold the names themselves.
+  [new RegExp(`(kiban|shoutan)${'-'}private`), 'the private repository’s name'],
 ];
-/** E-mail addresses that may appear: GitHub's no-reply addresses, placeholders and test domains. */
-const ALLOWED_EMAIL = /^git@|@(users\.noreply\.github\.com|example\.(com|org|net|test)|email\.com)$/;
+/**
+ * E-mail addresses that may appear: GitHub's no-reply addresses, placeholders, test domains, and the
+ * address Google Play's pre-launch crawler types, which Google publishes.
+ */
+const ALLOWED_EMAIL = /^git@|^crawlerrobo@gmail\.com$|@(users\.noreply\.github\.com|example\.(com|org|net|test)|email\.com)$/i;
 /** An address with a real-looking domain; versions (`npm@12.2.0`) and test values (`a@b.c`) are not. */
 const EMAIL = /[\w.+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/gi;
 
@@ -67,7 +70,7 @@ const entries = git(['ls-tree', '-r', '-z', '--full-tree', source])
 const published = entries.filter((e) => !PRIVATE.some((p) => e.path.startsWith(p)));
 const left = entries.length - published.length;
 
-const privateTerms = tryGit(['config', 'shoutan.privateTerms'])
+const privateTerms = tryGit(['config', 'kiban.privateTerms'])
   .split(',')
   .map((term) => term.trim())
   .filter(Boolean);
@@ -89,11 +92,11 @@ for (const e of published) {
 }
 for (const e of emails) problems.push(`${e} (an e-mail address)`);
 
-const author = tryGit(['config', 'shoutan.publicAuthor']);
+const author = tryGit(['config', 'kiban.publicAuthor']);
 const who = author.match(/^(.+?) <([^>]+@users\.noreply\.github\.com)>$/);
 if (!who)
   problems.push(
-    'set git config shoutan.publicAuthor "Name <id+username@users.noreply.github.com>" (your public name and GitHub no-reply address)',
+    'set git config kiban.publicAuthor "Name <id+username@users.noreply.github.com>" (your public name and GitHub no-reply address)',
   );
 
 const tip = tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${BRANCH}`]);
@@ -111,7 +114,9 @@ if (dryRun) {
 }
 
 // The tree through a scratch index, so the working tree and the real index stay as they are.
-const index = join(mkdtempSync(join(tmpdir(), 'publish-')), 'index');
+const scratch = mkdtempSync(join(tmpdir(), 'publish-'));
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
+const index = join(scratch, 'index');
 const env = { ...process.env, GIT_INDEX_FILE: index };
 git(['read-tree', '--empty'], { env });
 git(['update-index', '--index-info'], { env, input: published.map((e) => `${e.mode} ${e.hash}\t${e.path}`).join('\n') + '\n' });
@@ -121,7 +126,7 @@ if (tip && git(['rev-parse', `${tip}^{tree}`]).trim() === tree) {
   process.exit(0);
 }
 const version = JSON.parse(git(['show', `${source}:package.json`])).version;
-const message = `Shoutan ${version}\n\nSource of ${source.slice(0, 12)}.\n`;
+const message = `Kiban ${version}\n\nSource of ${source.slice(0, 12)}.\n`;
 const messageFile = join(index, '..', 'message');
 writeFileSync(messageFile, message);
 const [, name, email] = who;

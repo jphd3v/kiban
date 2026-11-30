@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+---
+# Xiangqi against the bot from the Games screen: a move by two taps, the bot's answer, the pieces in
+# pictures and then in Chinese characters, resigning, and the Games screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- scrollUntilVisible:
+    element: { id: 'games-xiangqi' }
+    direction: DOWN
+- tapOn: { id: 'games-xiangqi' }
+- tapOn: { id: 'xiangqi-play-bot' }
+- takeScreenshot: xiangqi-choices
+- tapOn: { id: 'xiangqi-start' }
+- tapOn: { id: 'pt-h2' }
+- assertVisible: 'e2, empty, can move here'
+- tapOn: { id: 'pt-e2' }
+- extendedWaitUntil:
+    visible: 'Tester, to play.*'
+    timeout: 15000
+- assertVisible: 'e2, red cannon'
+- takeScreenshot: xiangqi-pictures
+- tapOn: { id: 'xiangqi-options' }
+- tapOn: { id: 'xiangqi-settings' }
+- tapOn: { id: 'xiangqi-pieces-characters' }
+- back
+- assertVisible: 'e2, red cannon'
+- takeScreenshot: xiangqi-characters
+- tapOn: { id: 'xiangqi-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'xiangqi-new-game' }
+- tapOn: { id: 'xiangqi-games' }
+- scrollUntilVisible:
+    element: { id: 'games-xiangqi' }
+    direction: DOWN

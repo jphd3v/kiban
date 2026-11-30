@@ -35,3 +35,30 @@ jest.mock('@expo-google-fonts/inter', () => ({
   Inter_700Bold: 0,
   Inter_800ExtraBold: 0,
 }));
+
+// Notifications are off until a test allows them; nothing has been tapped.
+jest.mock('expo-notifications', () => {
+  const denied = { status: 'denied', granted: false, canAskAgain: true, expires: 'never' };
+  const subscription = () => ({ remove: jest.fn() });
+  return {
+    AndroidImportance: { HIGH: 4 },
+    PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+    setNotificationHandler: jest.fn(),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getPermissionsAsync: jest.fn(async () => denied),
+    requestPermissionsAsync: jest.fn(async () => denied),
+    getDevicePushTokenAsync: jest.fn(async () => ({ type: 'android', data: 'push-address' })),
+    addPushTokenListener: jest.fn(subscription),
+    getLastNotificationResponseAsync: jest.fn(async () => null),
+    clearLastNotificationResponseAsync: jest.fn(async () => {}),
+    addNotificationResponseReceivedListener: jest.fn(subscription),
+  };
+});
+
+// app.config.ts doesn't run under Jest, so the screens see the app as built with every game.
+jest.mock('expo-constants', () => {
+  const actual = jest.requireActual('expo-constants');
+  const games = jest.requireActual('./src/games/ids.json');
+  const constants = { ...actual.default, expoConfig: { ...actual.default.expoConfig, extra: { games } } };
+  return { __esModule: true, ...actual, default: constants };
+});

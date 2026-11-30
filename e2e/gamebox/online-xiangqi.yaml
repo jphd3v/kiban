@@ -1,0 +1,50 @@
+appId: ${APP_ID}
+---
+# The phone joins the family from the shared profile, a family member asks it to play xiangqi and
+# moves first, and the phone accepts from the Games screen's inbox and answers until the member resigns.
+# scripts/test-online.mjs --app kiban plays the member.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: ${FIRST_NAME}
+- tapOn: { id: 'games-profile' }
+- runFlow: ../common/sign-in.yaml
+- scrollUntilVisible:
+    element: { id: 'hub-family-code' }
+    direction: DOWN
+- tapOn: { id: 'hub-family-code' }
+- inputText: 'local-family'
+# The keyboard covers the button; scrolling brings it above.
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
+- extendedWaitUntil:
+    notVisible: { id: 'hub-family-code' }
+    timeout: 20000
+- scrollUntilVisible:
+    element: { id: 'hub-profile-done' }
+    direction: DOWN
+- tapOn: { id: 'hub-profile-done' }
+- scrollUntilVisible:
+    element: { id: 'games-xiangqi' }
+    direction: DOWN
+# The invitation waits in the Games screen's inbox, with Join.
+- extendedWaitUntil:
+    visible: '.*Wants to play with you.*'
+    timeout: 60000
+- takeScreenshot: xiangqi-inbox
+- tapOn: 'Join'
+- extendedWaitUntil:
+    visible: '${FIRST_NAME}, to play.*'
+    timeout: 30000
+- assertVisible: 'e2, red cannon'
+- tapOn: { id: 'pt-h9' }
+- tapOn: { id: 'pt-g7' }
+- extendedWaitUntil:
+    visible: 'g7, black horse'
+    timeout: 30000
+- takeScreenshot: xiangqi-online
+- extendedWaitUntil:
+    visible: '.* resigned'
+    timeout: 60000

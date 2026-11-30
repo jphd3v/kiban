@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 
 const FILE = 'e2e-output/device-results.json';
-const APP_ID = 'io.github.jphd3v.shoutan.local';
+const APP_ID = 'io.github.jphd3v.kiban.local';
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 const adbPath = () =>
   process.env.GO_ADB ?? join(process.env.ANDROID_HOME ?? `${process.env.HOME}/Library/Android/sdk`, 'platform-tools/adb');
@@ -27,7 +27,7 @@ function installedBuild() {
     return null;
   }
   if (!existsSync('dist')) return null;
-  for (const f of readdirSync('dist').filter((f) => f.startsWith('shoutan-local-') && f.endsWith('.apk'))) {
+  for (const f of readdirSync('dist').filter((f) => f.startsWith('kiban-local-') && f.endsWith('.apk'))) {
     const apk = `dist/${f}`;
     if (createHash('sha256').update(readFileSync(apk)).digest('hex') === installed && existsSync(`${apk}.json`))
       return JSON.parse(readFileSync(`${apk}.json`, 'utf8'));

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
-import { SLIDE_MS } from './stoneMotion';
+import { SLIDE_MS } from './motion';
 
 interface Props {
   color: 'black' | 'white';

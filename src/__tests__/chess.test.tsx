@@ -1,0 +1,314 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { ChessScreen, chess as chessParts } from '../games/chess/game';
+import { playSan } from '../games/chess/rules/__tests__/helpers';
+import { newGame, squareFromName, type GameState } from '../games/chess/rules/rules';
+import type { GameScreenProps } from '../games/types';
+import { useIdentity } from '../screens/useIdentity';
+import { setLanguage } from '../ui/i18n';
+import { FakeChess, ME, PEER } from './fakeChess';
+
+type Shell = Omit<GameScreenProps, 'identity'>;
+
+const props = (extra: Partial<Shell> = {}): Shell => ({
+  account: null,
+  connection: null,
+  hasBackend: false,
+  push: { permission: null, ask: async () => {}, turnOn: async () => {} },
+  launch: null,
+  onLaunched: () => {},
+  onGames: () => {},
+  ...extra,
+});
+
+/** The screen as the shell holds it: signed out, with the shell's own identity. */
+function Chess(p: Shell) {
+  const identity = useIdentity({ account: null, connection: null });
+  return <ChessScreen {...p} identity={identity} />;
+}
+
+const tap = (id: string) => fireEvent.press(screen.getByTestId(id));
+const square = (name: string) =>
+  fireEvent(screen.getByTestId(`sq-${name}`), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+const label = (name: string) => screen.getByTestId(`sq-${name}`).props.accessibilityLabel as string;
+const status = () => screen.getByTestId('chess-status').props.children as string;
+const card = (color: string) => screen.getByTestId(`chess-player-${color}`).props.accessibilityLabel as string;
+
+function keep(game: GameState, opponent: 'bot' | 'human' = 'human', you: 'white' | 'black' = 'white') {
+  globalThis.localStorage.setItem('chess.game', JSON.stringify({ opponent, you, seed: 1, moves: game.moves }));
+}
+const resume = () => render(<Chess {...props({ launch: { to: 'resume', game: 'chess' } })} />);
+
+beforeEach(() => {
+  globalThis.localStorage.clear();
+  setLanguage('en');
+});
+
+describe('Chess', () => {
+  it('opens on its board, the pieces where they start behind the ways to play', async () => {
+    await render(<Chess {...props()} />);
+    expect(label('e2')).toBe('e2, white pawn');
+    expect(screen.getByTestId('chess-play-bot').props.accessibilityLabel).toBe('Play the bot, You play White');
+    expect(screen.getByTestId('chess-play-human')).toBeTruthy();
+    expect(screen.queryByTestId('chess-resume')).toBeNull();
+    // Headed by the game's name; nothing is being played, so no cards and no ☰.
+    expect(screen.getByText('Chess')).toBeTruthy();
+    expect(screen.getByText('Trap the other player’s king so it can’t escape: that’s checkmate, and you win.')).toBeTruthy();
+    expect(screen.queryByTestId('chess-top-player')).toBeNull();
+    expect(screen.queryByTestId('chess-options')).toBeNull();
+    // Nothing moves under the choices.
+    await square('e2');
+    expect(screen.getByTestId('sq-e2').props.accessibilityState).toBeUndefined();
+  });
+
+  it('moves by two taps face to face: the piece, then one of its marked squares', async () => {
+    await render(<Chess {...props()} />);
+    await tap('chess-play-human');
+    expect(card('white')).toBe('White, to play, taken: 0');
+    expect(status()).toBe('Tap a piece, then a marked square.');
+    expect(label('e1')).toBe('e1, white king');
+    await square('e2');
+    expect(screen.getByTestId('sq-e2').props.accessibilityState).toEqual({ selected: true });
+    expect(label('e3')).toBe('e3, empty, can move here');
+    expect(label('e4')).toBe('e4, empty, can move here');
+    expect(label('e5')).toBe('e5, empty');
+    await square('e5');
+    expect(screen.getByTestId('sq-e2').props.accessibilityState).toBeUndefined();
+    await square('e2');
+    await square('e4');
+    expect(label('e4')).toBe('e4, white pawn');
+    expect(label('e2')).toBe('e2, empty');
+    expect(card('black')).toBe('Black, to play, taken: 0');
+    // Black's piece answers now; White's no longer does.
+    await square('e4');
+    expect(screen.getByTestId('sq-e4').props.accessibilityState).toBeUndefined();
+    await square('d7');
+    await square('d5');
+    await square('e4');
+    await square('d5');
+    expect(label('d5')).toBe('d5, white pawn');
+    expect(card('white')).toBe('White, taken: 1');
+  });
+
+  it('opens ☰ over the board during a game, where nothing moves until Keep playing', async () => {
+    keep(playSan(newGame(), 'e4'), 'bot');
+    await render(<Chess {...props()} />);
+    await tap('chess-options');
+    expect(screen.getByTestId('options-menu')).toBeTruthy();
+    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    // Rules and Settings stand once, at the foot of the screen; Feedback lives on the Games screen.
+    expect(screen.queryByTestId('help')).toBeNull();
+    expect(screen.getByTestId('chess-rules')).toBeTruthy();
+    expect(screen.queryByTestId('chess-feedback')).toBeNull();
+    expect(screen.queryByTestId('chess-top-player')).toBeNull();
+    await square('d7');
+    expect(screen.getByTestId('sq-d7').props.accessibilityState).toBeUndefined();
+    await tap('options-resume');
+    expect(screen.queryByTestId('options-menu')).toBeNull();
+    expect(card('black')).toMatch(/^Bot, to play/);
+  });
+
+  it('shows check on the king and in the status line', async () => {
+    keep(playSan(newGame(), 'e4 f5 Qh5+'));
+    await resume();
+    expect(label('e8')).toBe('e8, black king, in check');
+    expect(status()).toBe('Check! Save your king.');
+    await square('e8');
+    expect(label('d7')).toBe('d7, black pawn');
+    await square('g7');
+    expect(label('g6')).toBe('g6, empty, can move here');
+    await square('g6');
+    expect(label('e8')).toBe('e8, black king');
+  });
+
+  it('asks what a pawn on the far row becomes, and takes the move back if the choice is closed', async () => {
+    keep(playSan(newGame(), 'a4 b5 axb5 a6 bxa6 Bb7 axb7 Nc6'));
+    await resume();
+    await square('b7');
+    expect(label('a8')).toBe('a8, black rook, can move here');
+    await square('b8');
+    expect(screen.getByTestId('chess-promotion')).toBeTruthy();
+    await tap('sheet-backdrop');
+    expect(label('b7')).toBe('b7, white pawn');
+    expect(card('white')).toMatch(/^White, to play/);
+    await square('b7');
+    await square('a8');
+    await tap('chess-promote-n');
+    expect(label('a8')).toBe('a8, white knight');
+    expect(label('b7')).toBe('b7, empty');
+    expect(card('black')).toMatch(/^Black, to play/);
+  });
+
+  it('says who won by checkmate, and offers a new game', async () => {
+    keep(playSan(newGame(), 'f3 e5 g4 Qh4#'));
+    await resume();
+    expect(status()).toBe('Checkmate! Black wins.');
+    expect(label('e1')).toBe('e1, white king, in check');
+    expect(screen.getByTestId('chess-new-game')).toBeTruthy();
+    expect(chessParts.summary()).toEqual({ inProgress: false });
+  });
+
+  it('says why a game is drawn', async () => {
+    keep(playSan(newGame(), 'Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8'));
+    await resume();
+    expect(status()).toBe('A draw: the same position came a third time.');
+  });
+
+  it('glides the moving piece to its square, and fades the piece it takes', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<Chess {...props()} />);
+      await tap('chess-play-human');
+      const gliding = () => screen.queryByTestId('move-motion', { includeHiddenElements: true });
+      expect(gliding()).toBeNull();
+      for (const [from, to] of [
+        ['e2', 'e4'],
+        ['d7', 'd5'],
+        ['e4', 'd5'],
+      ]) {
+        await square(from);
+        await square(to);
+      }
+      // On the board, a white pawn waits hidden on d5 while a copy glides there and the black pawn fades.
+      expect(label('d5')).toBe('d5, white pawn');
+      const [taken, mover] = screen.getByTestId('move-motion', { includeHiddenElements: true }).props.children;
+      expect(taken).toHaveLength(1);
+      expect(mover).toBeTruthy();
+      await act(async () => jest.runAllTimers());
+      expect(gliding()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('plays the bot, which answers after a moment', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<Chess {...props()} />);
+      await tap('chess-play-bot');
+      await tap('chess-you-white');
+      await tap('chess-start');
+      await square('e2');
+      await square('e4');
+      expect(card('black')).toBe('Bot, to play, taken: 0');
+      // The line stays, empty, so the board below it keeps its place.
+      expect(status()).toBe('');
+      await act(async () => jest.runAllTimers());
+      expect(card('white')).toBe('Player, to play, taken: 0');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('lets the player take Black: the bot moves first', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<Chess {...props()} />);
+      await tap('chess-play-bot');
+      await tap('chess-you-black');
+      await tap('chess-start');
+      expect(card('white')).toBe('Bot, to play, taken: 0');
+      await act(async () => jest.runAllTimers());
+      expect(card('black')).toBe('Player, to play, taken: 0');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the game on the phone, opens on it again, and the summary says so', async () => {
+    const first = await render(<Chess {...props()} />);
+    await tap('chess-play-human');
+    await square('e2');
+    await square('e4');
+    expect(chessParts.summary()).toEqual({ inProgress: true });
+    await first.unmount();
+    await render(<Chess {...props()} />);
+    expect(label('e4')).toBe('e4, white pawn');
+    expect(card('black')).toBe('Black, to play, taken: 0');
+  });
+});
+
+describe('Chess online', () => {
+  let fake: FakeChess;
+  const account = { id: ME, email: 'john.doe@example.com' };
+  /** The screen signed in to the fake server, with the shell's family loading chess's games. */
+  function Online(p: Shell) {
+    const identity = useIdentity({ account, connection: fake, online: [['chess', chessParts.online]] });
+    return <ChessScreen {...p} identity={identity} />;
+  }
+  const online = (extra: Partial<Shell> = {}) => render(<Online {...props({ account, connection: fake, hasBackend: true, ...extra })} />);
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
+  /** Opens online game `id` once the family has loaded, as the shell's inbox does. */
+  const openLater = async (id: string) => {
+    const view = await online();
+    await settle();
+    await view.rerender(<Online {...props({ account, connection: fake, hasBackend: true, launch: { to: 'match', game: 'chess', id } })} />);
+  };
+  const S = squareFromName;
+
+  beforeEach(() => {
+    fake = new FakeChess();
+  });
+
+  it('opens a joined invitation and follows the other player’s moves, a promotion among them, answering each', async () => {
+    const id = fake.open(PEER, 'white', ME);
+    fake.people[1].last_seen_at = new Date().toISOString();
+    fake.join(ME, id);
+    await openLater(id);
+    await settle();
+    expect(card('white')).toBe('Jane Doe, to play, taken: 0');
+    expect(screen.getByTestId('chess-presence').props.accessibilityLabel).toBe('Online now');
+    expect(within(screen.getByTestId('chess-top-player')).getByTestId('chess-player-white')).toBeTruthy();
+    expect(within(screen.getByTestId('chess-bottom-player')).getByTestId('chess-player-black')).toBeTruthy();
+    // Black at the bottom: John plays Black.
+    expect(card('black')).toBe('John Doe, taken: 0');
+    const moves: [string, string, string][] = [
+      [PEER, 'h2', 'h4'],
+      [ME, 'g7', 'g5'],
+      [PEER, 'h4', 'g5'],
+      [ME, 'g8', 'f6'],
+      [PEER, 'g5', 'g6'],
+      [ME, 'f6', 'g4'],
+      [PEER, 'g6', 'g7'],
+      [ME, 'g4', 'f2'],
+    ];
+    for (const [i, [by, from, to]] of moves.entries()) {
+      if (by === PEER) await act(async () => fake.move(PEER, id, i + 1, { from: S(from), to: S(to) }));
+      else {
+        await square(from);
+        await square(to);
+      }
+      await settle();
+    }
+    await act(async () => fake.move(PEER, id, 9, { from: S('g7'), to: S('h8'), promotion: 'q' }));
+    await settle();
+    expect(label('h8')).toBe('h8, white queen');
+    expect(card('black')).toBe('John Doe, to play, taken: 1');
+    await square('f2');
+    await square('d1');
+    await settle();
+    expect(fake.games.get(id)!.events.at(-1)!.event).toEqual({ color: 'black', from: S('f2'), to: S('d1') });
+    expect(card('white')).toBe('Jane Doe, to play, taken: 2');
+    expect(fake.present.at(-1)).toBe(id);
+  });
+
+  it('says how an online game ended, from the player’s side', async () => {
+    const id = fake.open(ME, 'white');
+    fake.join(PEER, id);
+    await online({ launch: { to: 'match', game: 'chess', id } });
+    await settle();
+    for (const [i, [from, to]] of [
+      ['f2', 'f3'],
+      ['e7', 'e5'],
+      ['g2', 'g4'],
+      ['d8', 'h4'],
+    ].entries()) {
+      if (i % 2 === 0) {
+        await square(from);
+        await square(to);
+      } else await act(async () => fake.move(PEER, id, i + 1, { from: S(from), to: S(to) }));
+      await settle();
+    }
+    expect(status()).toBe('Checkmate. Jane Doe wins.');
+    expect(label('e1')).toBe('e1, white king, in check');
+  });
+});

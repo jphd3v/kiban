@@ -1,0 +1,285 @@
+{
+  "format": 1,
+  "id": "00000000-0000-4000-8000-000000000005",
+  "game": "reversi",
+  "rules": 1,
+  "mode": "bot",
+  "startedAt": "2026-11-22T18:00:00.000Z",
+  "endedAt": "2026-11-22T18:03:27.500Z",
+  "utcOffset": 120,
+  "app": {
+    "build": "kiban",
+    "variant": "local",
+    "version": "1.0.0",
+    "versionCode": 500
+  },
+  "install": "11111111-1111-4111-8111-111111111111",
+  "seats": {
+    "black": {
+      "kind": "you",
+      "name": "Tester",
+      "avatar": "fox",
+      "player": "p-1"
+    },
+    "white": {
+      "kind": "bot",
+      "seed": 11
+    }
+  },
+  "you": "black",
+  "moves": [
+    {
+      "color": "black",
+      "square": 44
+    },
+    {
+      "color": "white",
+      "square": 43
+    },
+    {
+      "color": "black",
+      "square": 34
+    },
+    {
+      "color": "white",
+      "square": 29
+    },
+    {
+      "color": "black",
+      "square": 20
+    },
+    {
+      "color": "white",
+      "square": 45
+    },
+    {
+      "color": "black",
+      "square": 51
+    },
+    {
+      "color": "white",
+      "square": 58
+    },
+    {
+      "color": "black",
+      "square": 22
+    },
+    {
+      "color": "white",
+      "square": 42
+    },
+    {
+      "color": "black",
+      "square": 50
+    },
+    {
+      "color": "white",
+      "square": 19
+    },
+    {
+      "color": "black",
+      "square": 26
+    },
+    {
+      "color": "white",
+      "square": 21
+    },
+    {
+      "color": "black",
+      "square": 59
+    },
+    {
+      "color": "white",
+      "square": 60
+    },
+    {
+      "color": "black",
+      "square": 37
+    },
+    {
+      "color": "white",
+      "square": 52
+    },
+    {
+      "color": "black",
+      "square": 61
+    },
+    {
+      "color": "white",
+      "square": 62
+    },
+    {
+      "color": "black",
+      "square": 10
+    },
+    {
+      "color": "white",
+      "square": 11
+    },
+    {
+      "color": "black",
+      "square": 38
+    },
+    {
+      "color": "white",
+      "square": 30
+    },
+    {
+      "color": "black",
+      "square": 53
+    },
+    {
+      "color": "white",
+      "square": 39
+    },
+    {
+      "color": "black",
+      "square": 23
+    },
+    {
+      "color": "white",
+      "square": 31
+    },
+    {
+      "color": "black",
+      "square": 46
+    },
+    {
+      "color": "white",
+      "square": 47
+    },
+    {
+      "color": "black",
+      "square": 55
+    },
+    {
+      "color": "white",
+      "square": 57
+    },
+    {
+      "color": "black",
+      "square": 3
+    },
+    {
+      "color": "white",
+      "square": 49
+    },
+    {
+      "color": "black",
+      "square": 12
+    },
+    {
+      "color": "white",
+      "square": 14
+    },
+    {
+      "color": "black",
+      "square": 41
+    },
+    {
+      "color": "white",
+      "square": 40
+    },
+    {
+      "color": "black",
+      "square": 13
+    },
+    {
+      "color": "white",
+      "square": 5
+    },
+    {
+      "color": "black",
+      "square": 4
+    },
+    {
+      "color": "white",
+      "square": 2
+    },
+    {
+      "color": "black",
+      "square": 48
+    },
+    {
+      "color": "white",
+      "square": 32
+    },
+    {
+      "color": "black",
+      "square": 7
+    },
+    {
+      "color": "white",
+      "square": 56
+    },
+    {
+      "color": "black",
+      "square": 33
+    },
+    {
+      "color": "white",
+      "square": 15
+    },
+    {
+      "color": "black",
+      "square": 6
+    },
+    {
+      "color": "white",
+      "square": 63
+    },
+    {
+      "color": "black",
+      "square": 54
+    },
+    {
+      "color": "white",
+      "square": 24
+    },
+    {
+      "color": "black",
+      "square": 1
+    },
+    {
+      "color": "white",
+      "square": 18
+    },
+    {
+      "color": "black",
+      "square": 17
+    },
+    {
+      "color": "white",
+      "square": 8
+    },
+    {
+      "color": "black",
+      "square": 25
+    },
+    {
+      "color": "white",
+      "square": 16
+    },
+    {
+      "color": "black",
+      "square": 9
+    },
+    {
+      "color": "white",
+      "square": 0
+    }
+  ],
+  "moveTimes": [
+    0, 3500, 7000, 10500, 14000, 17500, 21000, 24500, 28000, 31500, 35000, 38500, 42000, 45500, 49000, 52500, 56000, 59500, 63000, 66500,
+    70000, 73500, 77000, 80500, 84000, 87500, 91000, 94500, 98000, 101500, 105000, 108500, 112000, 115500, 119000, 122500, 126000, 129500,
+    133000, 136500, 140000, 143500, 147000, 150500, 154000, 157500, 161000, 164500, 168000, 171500, 175000, 178500, 182000, 185500, 189000,
+    192500, 196000, 199500, 203000, 206500
+  ],
+  "final": "OXXXXXXXOOXXOXXOOXOOOOOOOXXOXOXOOXOOOOXOOXOOOOXOOXOOOXOOOOOOOOOO X",
+  "result": {
+    "winner": "white",
+    "reason": "count",
+    "black": 22,
+    "white": 42
+  }
+}

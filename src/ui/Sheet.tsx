@@ -119,5 +119,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  title: { fontFamily: fonts.heavy, fontSize: 24, color: colors.text },
+  title: { flexShrink: 1, fontFamily: fonts.heavy, fontSize: 24, color: colors.text },
 });

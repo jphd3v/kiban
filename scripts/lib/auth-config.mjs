@@ -4,10 +4,11 @@
 
 const CODE = '{{ .Token }}';
 /**
- * The app's `SIGN_IN_REDIRECT` (`src/net/api.ts`): the shared templates tell Shoutan's e-mails apart
- * by it, and Supabase passes it to them only when it is an allowed redirect URL.
+ * Each app's sign-in redirect, `<scheme>://sign-in` for every scheme in BUILDS (`sendCode` in
+ * `src/net/api.ts`): the shared templates tell each app's e-mails apart by it, and Supabase passes it
+ * to them only when it is an allowed redirect URL.
  */
-export const SIGN_IN_REDIRECT = 'shoutan://sign-in';
+export const SIGN_IN_REDIRECTS = ['kiban://sign-in'];
 const codeLine = `<p>Or enter this code in the app: <strong>${CODE}</strong></p>`;
 // Supabase's own templates, used while a project has none of its own, plus the code.
 const DEFAULTS = {
@@ -38,9 +39,10 @@ export function authChanges(auth) {
     .split(',')
     .map((u) => u.trim())
     .filter(Boolean);
-  if (!allowed.includes(SIGN_IN_REDIRECT)) {
-    patch.uri_allow_list = [...allowed, SIGN_IN_REDIRECT].join(',');
-    changes.push(`allow the redirect ${SIGN_IN_REDIRECT} that marks Shoutan's sign-in e-mails`);
+  const missing = SIGN_IN_REDIRECTS.filter((r) => !allowed.includes(r));
+  if (missing.length) {
+    patch.uri_allow_list = [...allowed, ...missing].join(',');
+    changes.push(`allow the redirect ${missing.join(' and ')} that marks each app's sign-in e-mails`);
   }
   for (const kind of ['magic_link', 'confirmation']) {
     const key = `mailer_templates_${kind}_content`;

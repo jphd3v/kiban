@@ -15,7 +15,7 @@ appId: ${APP_ID}
 - tapOn: { id: 'hub-start' }
 # The Coach is off by default; Settings switches it on for both players.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'quick-teaching' }
     direction: DOWN
@@ -62,7 +62,7 @@ appId: ${APP_ID}
 
 # Territory is an option while playing: the point only Black's stones surround shows as Black's area.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'quick-territory' }
     direction: DOWN
@@ -73,7 +73,7 @@ appId: ${APP_ID}
 - assertVisible: 'C5, empty'
 - takeScreenshot: territory-while-playing
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'quick-territory' }
     direction: DOWN

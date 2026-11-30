@@ -1,7 +1,7 @@
 appId: ${APP_ID}
 ---
-# From the main menu, switches off the Guide's helps a new player's level may have turned on, so a
-# flow starts from a plain board, then returns to the menu. The score estimate's playouts would
+# From the ways to play over Go's board, switches off the Guide's helps a new player's level may have turned on, so a
+# flow starts from a plain board, then returns to them. The score estimate's playouts would
 # otherwise keep the screen busy, and Maestro waits for it to settle.
 - scrollUntilVisible:
     element: { id: 'hub-options' }
@@ -26,9 +26,9 @@ appId: ${APP_ID}
 - assertVisible: 'Likely areas off'
 - assertVisible: 'Score estimate off'
 - scrollUntilVisible:
-    element: { id: 'hub-back' }
+    element: { id: 'sheet-close' }
     direction: UP
-- tapOn: { id: 'hub-back' }
+- tapOn: { id: 'sheet-close' }
 - scrollUntilVisible:
     element: { id: 'hub-play-bot' }
     direction: UP

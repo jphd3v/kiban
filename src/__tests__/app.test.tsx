@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
-import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, StyleSheet, Text } from 'react-native';
 import App from '../../App';
 import { setVibrationOn } from '../ui/haptics';
 import { language, phoneLanguage, setLanguage } from '../ui/i18n';
 import { setSoundOn } from '../ui/sound';
 import { evaluateNet } from '../../modules/go-net';
 import { pointFromName } from '../go/rules';
+import { GoScreen } from '../games/go/GoScreen';
+import { useIdentity } from '../screens/useIdentity';
+import { GameBoardLayout } from '../ui/GameBoardLayout';
 
 // The bot's network: in tests, one that always favours C3, then D4.
 let mockNetAvailable = true;
@@ -54,16 +57,21 @@ async function tap(id: string) {
 /** Face to face has no Settings button: the top-right menu opens the settings. */
 async function openFacingSettings() {
   await tap('options');
-  await tap('options-settings');
+  await tap('hub-options');
   await screen.findByTestId('guide-sheet');
 }
 /** Closes settings opened from the top-right menu, back to the game. */
+/** The profile, on the Games screen in Kiban, which Games above the board leads to. */
+async function openProfile() {
+  await tap('hub-games');
+  await tap('games-profile');
+}
 async function closeFacingSettings() {
   await tap('sheet-close');
 }
-/** From the open top-right menu to the main menu, which keeps the game under Continue. */
+/** From the open top-right menu to the ways to play, which keep the game under Keep playing. */
 async function toMainMenu() {
-  await tap('options-hub');
+  await tap('new-game');
 }
 /** Stepped back, the rest is hidden from screen readers too, so it is reached here as a stray finger would. */
 async function pressHidden(id: string) {
@@ -87,10 +95,14 @@ const slideBot = (actionName: 'increment' | 'decrement') =>
   fireEvent(screen.getByTestId('hub-bot'), 'accessibilityAction', { nativeEvent: { actionName } });
 const text = (id: string) => [screen.getByTestId(id).props.children].flat().join('');
 
-/** Renders the app and lays out the board, which only draws once it knows its size. */
+/** Lays out the board, which only draws once it knows its size. */
+const layOut = () =>
+  fireEvent(screen.getByTestId('board-area'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 700 } } });
+
+/** Renders the app and lays out the board. */
 async function open() {
   const view = await render(<App />);
-  await fireEvent(screen.getByTestId('board-area'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 700 } } });
+  await layOut();
   return view;
 }
 
@@ -111,6 +123,8 @@ const botReplies = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  // These tests are about Go, so the app opens straight into it, as Settings' Open at can make it.
+  localStorage.setItem('app.openAt', 'go');
   mockNetAvailable = true;
   mockHumanNet = false;
   jest.mocked(evaluateNet).mockImplementation(async (_name, size) => fakeNet(size));
@@ -168,7 +182,7 @@ describe('main menu', () => {
     expect(label('D4')).toBe('D4, white stone');
     await tap('options');
     await tap('new-game');
-    await screen.findByTestId('hub-bot');
+    await tap('hub-play-bot');
     expect(botLevelShown()).toBe(7);
     // Three levels above what suits on 9×9 is still the strongest on 19×19.
     await tap('hub-size-19');
@@ -181,8 +195,9 @@ describe('main menu', () => {
     expect(botLevelShown()).toBe(1);
     expect(screen.getByText('Plays loosely. A gentle opponent to learn the moves with.')).toBeTruthy();
     expect(screen.queryByText(/^Level 1 of 7/)).toBeNull();
-    // A phone that can't run the human-like network offers no choice of network.
-    expect(screen.queryByTestId('hub-net-kata')).toBeNull();
+    // A phone that can't run the human-like network offers KataGo and the own bot, not Human-like.
+    expect(screen.queryByTestId('hub-net-human')).toBeNull();
+    expect(screen.getByTestId('hub-net-own')).toBeTruthy();
     expect(screen.getByTestId('hub-net-note')).toHaveTextContent(/Plays with KataGo/);
   });
 
@@ -259,7 +274,7 @@ describe('main menu', () => {
     expect(jest.mocked(evaluateNet).mock.calls.every(([name]) => name === 'test-net')).toBe(true);
     await tap('options');
     await tap('new-game');
-    await screen.findByTestId('hub-bot');
+    await tap('hub-play-bot');
     expect(screen.getByText('Plays loosely. A gentle opponent to learn the moves with.')).toBeTruthy();
   });
 
@@ -307,6 +322,7 @@ describe('main menu', () => {
     expect(screen.getAllByLabelText(/white stone/)).toHaveLength(1);
     await tap('options');
     await tap('new-game');
+    await tap('hub-play-bot');
     expect((await screen.findByTestId('hub-white')).props.accessibilityState.selected).toBe(true);
     await tap('hub-start');
     await tap('hub-discard');
@@ -314,7 +330,38 @@ describe('main menu', () => {
     expect(screen.queryAllByLabelText(/white stone/)).toHaveLength(0);
   });
 
-  it('keeps the game when the app is stopped, and Continue returns to it', async () => {
+  it('opens on its board: with no game going, dimmed under its name and goal, with the ways to play over it', async () => {
+    await open();
+    expect(screen.getByText('Go')).toBeTruthy();
+    expect(screen.getByText('Take turns placing stones to surround empty points. Whoever surrounds more of the board wins.')).toBeTruthy();
+    expect(screen.getByTestId('hub-play-bot')).toBeTruthy();
+    expect(screen.queryByTestId('main-hub')).toBeNull();
+    // Nothing is being played: no cards, no ☰, and nothing to keep playing.
+    expect(screen.queryByTestId('player-black')).toBeNull();
+    expect(screen.queryByTestId('options')).toBeNull();
+    expect(screen.queryByTestId('hub-resume')).toBeNull();
+    expect(screen.getByTestId('hub-rules')).toBeTruthy();
+    expect(screen.getByTestId('hub-options')).toBeTruthy();
+  });
+
+  it('☰’s New game lays the ways to play over the game, and Keep playing returns to it', async () => {
+    await open();
+    await start('human');
+    // Face to face the way out is in ☰, at each player's own end.
+    expect(screen.queryByTestId('hub-games')).toBeNull();
+    await tap('options');
+    expect(screen.getByTestId('options-menu')).toBeTruthy();
+    await tap('options-resume');
+    expect(screen.queryByTestId('options-menu')).toBeNull();
+    await point('E5');
+    await tap('options');
+    await toMainMenu();
+    expect(screen.getByTestId('hub-resume').props.accessibilityLabel).toBe('Keep playing, 9×9 · Face to face · Move 1');
+    await startOver('bot');
+    expect(screen.getByTestId('hub-games')).toBeTruthy();
+  });
+
+  it('keeps the game when the app is stopped, and opens on it', async () => {
     const first = await open();
     await start('human');
     await point('E5');
@@ -322,30 +369,58 @@ describe('main menu', () => {
     await first.unmount();
 
     await open();
-    expect(screen.getByTestId('hub-resume').props.accessibilityLabel).toBe('Continue, 9×9 · Face to face · Move 2');
-    await tap('hub-resume');
+    expect(screen.queryByTestId('hub-play-bot')).toBeNull();
     expect(label('E5')).toBe('E5, black stone');
     expect(label('C3')).toBe('C3, white stone');
   });
 
-  it('the menu closes only once there is a game under it', async () => {
+  it('opens straight into the game in progress for a resume launch, as the Games screen’s Continue sends it', async () => {
+    const first = await open();
+    await start('human');
+    await point('E5');
+    await first.unmount();
+
+    const onLaunched = jest.fn();
+    function Go() {
+      const identity = useIdentity({ account: null, connection: null });
+      return (
+        <GoScreen
+          account={null}
+          connection={null}
+          hasBackend={false}
+          identity={identity}
+          push={{ permission: null, ask: async () => {}, turnOn: async () => {} }}
+          launch={{ to: 'resume', game: 'go' }}
+          onLaunched={onLaunched}
+          onGames={() => {}}
+        />
+      );
+    }
+    await render(<Go />);
+    await fireEvent(screen.getByTestId('board-area'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 700 } } });
+    expect(onLaunched).toHaveBeenCalled();
+    expect(screen.queryByTestId('hub-resume')).toBeNull();
+    expect(label('E5')).toBe('E5, black stone');
+  });
+
+  it('the ways to play offer Keep playing only once there is a game under them', async () => {
     await open();
-    expect(screen.queryByTestId('hub-close')).toBeNull();
+    expect(screen.queryByTestId('hub-resume')).toBeNull();
     await start('bot');
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-close');
+    await tap('new-game');
+    await tap('hub-resume');
     expect(screen.queryByTestId('hub-play-bot')).toBeNull();
   });
 
-  it('Options from the menu is a page of the menu, with only the settings', async () => {
+  it('Settings at the foot opens the settings over the ways to play', async () => {
     await open();
     await tap('hub-options');
-    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    expect(screen.getByTestId('guide-sheet')).toBeTruthy();
     expect(screen.queryByTestId('options-resume')).toBeNull();
     await tap('sound');
     expect(screen.getByTestId('sound').props.accessibilityState).toMatchObject({ checked: false });
-    await tap('hub-back');
+    await tap('sheet-close');
     expect(screen.getByTestId('hub-play-bot')).toBeTruthy();
   });
 
@@ -356,13 +431,13 @@ describe('main menu', () => {
     expect(screen.getByTestId('hub-play-bot')).toBeTruthy();
   });
 
-  it('Main menu keeps an unfinished game, without asking: Continue brings it back', async () => {
+  it('New game keeps an unfinished game, without asking: Keep playing brings it back', async () => {
     await open();
     await start('human');
     await point('E5');
     await tap('options');
     expect(screen.getByText('9×9 · Face to face · Move 1')).toBeTruthy();
-    await tap('options-hub');
+    await tap('new-game');
     expect(await screen.findByTestId('hub-resume')).toBeTruthy();
     await tap('hub-resume');
     expect(label('E5')).toBe('E5, black stone');
@@ -375,6 +450,8 @@ describe('main menu', () => {
     await first.unmount();
 
     const second = await open();
+    await tap('options');
+    await toMainMenu();
     await start('bot');
     expect(screen.getByText('Your current game will be lost.')).toBeTruthy();
     await pressHidden('hub-size-13');
@@ -387,13 +464,15 @@ describe('main menu', () => {
     await second.unmount();
 
     await open();
+    await tap('options');
+    await toMainMenu();
     await start('bot');
     await tap('hub-discard');
     expect(label('E5')).toBe('E5, empty');
     expect(screen.getByTestId('player-white').props.accessibilityLabel).toMatch(/^Bot/);
   });
 
-  it('the ☰ menu’s New game opens the setup for the same kind of game, starting from its settings', async () => {
+  it('a setup after ☰’s New game starts from the settings of the game on the board', async () => {
     await open();
     await start('human', async () => {
       await tap('hub-size-13');
@@ -403,7 +482,7 @@ describe('main menu', () => {
     await point('E5');
     await tap('options');
     await tap('new-game');
-    expect(await screen.findByText('Play on this device')).toBeTruthy();
+    await tap('hub-play-human');
     expect(screen.getByTestId('hub-size-13').props.accessibilityState.selected).toBe(true);
     expect(text('hub-handicap-value')).toBe('1 stone');
     // Starting asks first, as the unfinished game would be lost; Keep playing goes back to it.
@@ -412,6 +491,7 @@ describe('main menu', () => {
     expect(label('E5')).toBe('E5, black stone');
     await tap('options');
     await tap('new-game');
+    await tap('hub-play-human');
     await tap('hub-size-9');
     await tap('hub-start');
     await tap('hub-discard');
@@ -419,40 +499,29 @@ describe('main menu', () => {
     expect(screen.queryByTestId('pt-L11')).toBeNull();
   });
 
-  it('Back from the setup the ☰ menu’s New game opened returns to the game with the ☰ menu open', async () => {
+  it('Back from a setup returns to the ways to play, and Keep playing to the game as it was', async () => {
     await open();
     await start('human');
     await point('E5');
     await tap('options');
     await tap('new-game');
-    expect(await screen.findByText('Play on this device')).toBeTruthy();
-    await tap('hub-back');
-    expect(await screen.findByTestId('options-sheet')).toBeTruthy();
-    expect(screen.queryByText('Play on this device')).toBeNull();
-    expect(label('E5')).toBe('E5, black stone');
-    // A setup reached through the main menu still goes back to the main menu.
-    await tap('options-hub');
-    await screen.findByTestId('hub-play-bot');
     await tap('hub-play-bot');
     await tap('hub-back');
-    expect(screen.getByTestId('hub-resume')).toBeTruthy();
+    await tap('hub-resume');
+    expect(screen.queryByTestId('hub-play-bot')).toBeNull();
+    expect(label('E5')).toBe('E5, black stone');
   });
 
-  it('while a confirmation is open, the rest steps back: its buttons do nothing, and a tap on it cancels', async () => {
+  it('while Resign asks, it stands alone over the board, and Keep playing takes the question back', async () => {
     await open();
     await start('human');
     await point('E5');
     await tap('options');
     await tap('resign');
-    // Main menu is out of reach while Resign asks.
-    await pressHidden('options-hub');
-    expect(screen.queryByTestId('hub-play-bot')).toBeNull();
-    await pressHidden('options-dimmed');
-    expect(screen.queryByTestId('resign-confirm')).toBeNull();
-    await tap('resign');
-    expect(screen.getByTestId('resign-confirm')).toBeTruthy();
+    expect(screen.queryByTestId('new-game')).toBeNull();
     await tap('resign-cancel');
     expect(screen.queryByTestId('resign-confirm')).toBeNull();
+    expect(screen.getByTestId('new-game')).toBeTruthy();
   });
 
   it('a handicap game puts Black’s stones down and the bot opens as White', async () => {
@@ -494,7 +563,7 @@ describe('main menu', () => {
     await open();
     await tap('hub-options');
     expect(screen.getByTestId('confirm-moves').props.accessibilityState).toEqual({ checked: true });
-    await tap('hub-back');
+    await tap('sheet-close');
     // The setup leaves it to Settings.
     await start('human', async () => {
       expect(screen.queryByTestId('hub-confirm')).toBeNull();
@@ -749,8 +818,9 @@ describe('face to face', () => {
     await open();
     await start('human');
     await tap('options');
-    const style = StyleSheet.flatten(screen.getByTestId('options-sheet').props.style);
-    expect(style.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+    await tap('hub-options');
+    const style = StyleSheet.flatten(screen.getByTestId('guide-sheet').props.style);
+    expect(style.transform).toEqual([{ translateY: 0 }]);
     reduce.mockResolvedValue(false);
   });
 
@@ -934,7 +1004,6 @@ describe('teaching and the board', () => {
       JSON.stringify({ v: 1, settings: { size: 9, opponent: 'ai', humanColor: 'black', handicap: 0 }, moves: [40, 20, -1, -1], dead: [] }),
     );
     await open();
-    await tap('hub-resume');
     await tap('accept');
     await tap('count-skip');
     expect(await screen.findByTestId('result-card')).toBeTruthy();
@@ -992,32 +1061,34 @@ describe('teaching and the board', () => {
     expect(screen.getByTestId('show-liberties').props.accessibilityState).toMatchObject({ checked: true });
   });
 
-  it('the top-right menu is laid out like the main menu: Rules, Feedback and Settings, but no switches and no licence line', async () => {
+  it('the top-right menu lies over the board: Keep playing, New game and Resign, with Rules, Stats and Settings at the foot', async () => {
     await open();
     await start('bot');
-    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    expect(screen.queryByTestId('options-menu')).toBeNull();
     await tap('options');
-    expect(screen.getByTestId('options-sheet')).toBeTruthy();
-    for (const id of ['options-resume', 'new-game', 'resign', 'options-hub', 'help', 'feedback', 'options-settings'])
+    expect(screen.getByTestId('options-menu')).toBeTruthy();
+    for (const id of ['options-resume', 'new-game', 'resign', 'hub-rules', 'go-stats', 'hub-options'])
       expect(screen.getByTestId(id)).toBeTruthy();
-    for (const id of ['sound', 'close-options', 'quick-liberties', 'opt-lang-fi', 'version']) expect(screen.queryByTestId(id)).toBeNull();
-    await tap('help');
+    for (const id of ['feedback', 'sound', 'close-options', 'quick-liberties', 'opt-lang-fi', 'version', 'player-black'])
+      expect(screen.queryByTestId(id)).toBeNull();
+    await tap('hub-rules');
     await tap('sheet-close');
+    expect(screen.queryByTestId('options-menu')).toBeNull();
     await tap('options');
     await tap('options-resume');
-    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    expect(screen.queryByTestId('options-menu')).toBeNull();
   });
 
   it('Settings opened from the top-right menu closes back to the game', async () => {
     await open();
     await start('human');
     await tap('options');
-    await tap('options-settings');
+    await tap('hub-options');
     expect(await screen.findByTestId('guide-sheet')).toBeTruthy();
-    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    expect(screen.queryByTestId('options-menu')).toBeNull();
     await tap('sheet-close');
     expect(screen.queryByTestId('guide-sheet')).toBeNull();
-    expect(screen.queryByTestId('options-sheet')).toBeNull();
+    expect(screen.queryByTestId('options-menu')).toBeNull();
   });
 
   it('against the bot, the Settings sheet closes with the X, not a back arrow', async () => {
@@ -1232,27 +1303,72 @@ describe('layout', () => {
 });
 
 describe('options and profile', () => {
-  it.each(['black', 'white'] as const)('your %s avatar opens Profile and saves back to the same game', async (color) => {
+  it('keeps the added animals available offline and remembers the choice', async () => {
+    await open();
+    await openProfile();
+    await tap('hub-avatar-toggle');
+    await tap('hub-avatar-50');
+    await tap('hub-back');
+    expect(JSON.parse(localStorage.getItem('go.profile')!).avatar).toBe('🐟');
+  });
+
+  it('opens Stats at Go from the foot of its board, and goes back to it', async () => {
+    await open();
+    await tap('hub-play-bot');
+    await tap('hub-start');
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    await tap('options');
+    await tap('new-game');
+    await tap('go-stats');
+    expect(await screen.findByTestId('stats-counts')).toHaveTextContent(/0Wins1Losses/);
+    expect(screen.getByTestId('stats-game-go').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('stats-bot')).toHaveTextContent('Won 0 · Lost 1 · Drawn 0 · Left 0');
+    expect(screen.getByTestId('hub-level-value')).toBeTruthy();
+    await tap('stats-back');
+    expect(screen.getByTestId('hub-play-bot')).toBeTruthy();
+  });
+
+  it('face-to-face avatars have no action', async () => {
+    await open();
+    await start('human');
+    expect(screen.queryByTestId('profile-black')).toBeNull();
+    expect(screen.queryByTestId('profile-white')).toBeNull();
+  });
+
+  it.each(['black', 'white'] as const)('your %s avatar opens your card, whose edit link saves back to the same game', async (color) => {
+    const back = jest.spyOn(BackHandler, 'addEventListener');
     await open();
     await start('bot', color === 'white' ? () => tap('hub-white') : null);
     const other = color === 'black' ? 'white' : 'black';
     // The bot's picture opens what it is like instead.
     expect(screen.getByTestId(`profile-${other}`).props.accessibilityLabel).toBe('About the bot');
-    expect(screen.getByTestId(`profile-${color}`).props.accessibilityLabel).toBe('Profile');
+    expect(screen.getByTestId(`profile-${color}`).props.accessibilityLabel).toBe('About you');
     await tap(`profile-${color}`);
+    expect(within(screen.getByTestId('member-sheet')).getByText('On this phone')).toBeTruthy();
+    expect(screen.queryByTestId('hub-player-name')).toBeNull();
+    await tap('member-edit-profile');
     expect(screen.getByTestId('hub-player-name')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('hub-player-name'), 'Jane Roe');
-    await tap('hub-avatar-5');
+    await tap('hub-avatar-toggle');
+    await tap('hub-avatar-3');
     await tap('hub-back');
     expect(screen.queryByTestId('hub-player-name')).toBeNull();
     expect(screen.queryByTestId('hub-play-bot')).toBeNull();
     expect(text(`avatar-${color}`)).toBe('🦊');
     expect(screen.getByTestId(`player-${color}`).props.accessibilityLabel).toMatch(/^Jane Roe/);
     await tap(`profile-${color}`);
+    expect(within(screen.getByTestId('member-sheet')).getByText('On this phone')).toBeTruthy();
+    expect(screen.queryByTestId('hub-player-name')).toBeNull();
+    await tap('member-edit-profile');
     await fireEvent.changeText(screen.getByTestId('hub-player-name'), 'Richard Roe');
-    await fireEvent(screen.getByTestId('hub-player-name'), 'requestClose');
+    // Android's back, which the profile takes first, saves the name too.
+    await act(async () => void (back.mock.calls.at(-1)![1] as () => void)());
     expect(screen.getByTestId(`player-${color}`).props.accessibilityLabel).toMatch(/^Richard Roe/);
     expect(screen.queryByTestId('hub-player-name')).toBeNull();
+    back.mockRestore();
   });
 
   it('Vibration can be turned off on its own; sound stays on', async () => {
@@ -1308,11 +1424,11 @@ describe('options and profile', () => {
     localStorage.removeItem('go.profile');
     for (const key of ['go.teaching', 'go.liberties', 'go.territory', 'go.likelyAreas', 'go.showRanks']) localStorage.setItem(key, 'on');
     localStorage.setItem('go.starPoints', 'off');
-    await open();
+    await render(<App />);
     await fireEvent.changeText(screen.getByTestId('welcome-name'), 'Jane Doe');
-    await tap(`welcome-level-${level}`);
     await tap('welcome-done');
-    await start('bot');
+    await layOut();
+    await start('bot', () => tap(`hub-level-${level}`));
     await tap('guide');
     return (id: string) => screen.getByTestId(id).props.accessibilityState.checked as boolean;
   }
@@ -1333,43 +1449,55 @@ describe('options and profile', () => {
 
   it('the welcome keeps a language chosen on it', async () => {
     localStorage.removeItem('go.profile');
-    await open();
+    await render(<App />);
     await tap('welcome-lang-fi');
     await fireEvent.changeText(screen.getByTestId('welcome-name'), 'Jane Doe');
-    await tap('welcome-level-casual');
     await tap('welcome-done');
     expect(language()).toBe('fi');
   });
 
-  it('a first start asks for a name and a level before anything else', async () => {
+  it('a first start asks for a name; Go asks the level when the player first sets up a game against the bot', async () => {
     localStorage.removeItem('go.profile');
-    await open();
-    expect(screen.queryByTestId('hub-play-bot')).toBeNull();
-    expect(screen.queryByTestId('hub-close')).toBeNull();
-    expect(screen.getByTestId('welcome-level-beginner').props.accessibilityState).toEqual({ checked: false });
+    await render(<App />);
     expect(screen.getByTestId('welcome-done').props.accessibilityState).toMatchObject({ disabled: true });
-    // A name alone is not enough: the player has to choose a level.
     await fireEvent.changeText(screen.getByTestId('welcome-name'), 'Jane Doe');
-    expect(screen.getByTestId('welcome-done').props.accessibilityState).toMatchObject({ disabled: true });
-    await tap('welcome-level-casual');
     await tap('welcome-done');
-    expect(within(screen.getByTestId('hub-profile')).getByText('Jane Doe')).toBeTruthy();
-    await tap('hub-profile');
-    expect(text('hub-level-value')).toBe('I play now and then');
+    await layOut();
+    // Face to face no level is asked.
+    await tap('hub-play-human');
+    expect(screen.queryByTestId('hub-level-casual')).toBeNull();
+    expect(screen.getByTestId('hub-start')).toBeTruthy();
+    await tap('hub-back');
+    // Against the bot the level comes first, and the bot then starts at the level that suits it.
+    await tap('hub-play-bot');
+    expect(screen.queryByTestId('hub-start')).toBeNull();
+    expect(screen.getByTestId('hub-level-beginner').props.accessibilityState).toEqual({ checked: false });
+    await tap('hub-level-club');
+    expect(screen.queryByTestId('hub-level-club')).toBeNull();
+    expect(screen.queryByTestId('hub-beginner')).toBeNull();
+    expect(botLevelShown()).toBeGreaterThan(1);
+    // The answer has no rating start date, so an account's own rating outranks it.
+    const kept = JSON.parse(localStorage.getItem('go.profile')!);
+    expect(kept.level).toBe('club');
+    expect(kept.ratingSince).toBeUndefined();
+    await tap('hub-back');
+    await tap('hub-play-bot');
+    expect(screen.queryByTestId('hub-level-club')).toBeNull();
   });
 
   it('the welcome offers an animal as avatar, shown on the card instead of the colour, which moves beside the name', async () => {
     localStorage.removeItem('go.profile');
-    await open();
+    await render(<App />);
+    await tap('welcome-avatar-toggle');
     expect(screen.getByTestId('welcome-avatar-none').props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.changeText(screen.getByTestId('welcome-name'), 'Jane Doe');
-    await tap('welcome-level-casual');
-    await tap('welcome-avatar-5');
-    expect(screen.getByTestId('welcome-avatar-5').props.accessibilityState).toMatchObject({ checked: true });
+    await tap('welcome-avatar-3');
+    // Choosing closes the list, and the preview leads with the chosen animal.
+    expect(screen.getByTestId('welcome-avatar-3').props.accessibilityState).toMatchObject({ checked: true });
     await tap('welcome-done');
+    await layOut();
     expect(JSON.parse(localStorage.getItem('go.profile')!).avatar).toBe('🦊');
-    expect(within(screen.getByTestId('hub-profile')).getByText('🦊')).toBeTruthy();
-    await start('bot');
+    await start('bot', () => tap('hub-level-casual'));
     expect(text('avatar-black')).toBe('🦊');
     expect(text('avatar-white')).toBe('🤖');
     // While playing, a small stone beside each name says whose colour is whose.
@@ -1408,16 +1536,19 @@ describe('options and profile', () => {
 
   it('the avatar can be changed or cleared in the profile', async () => {
     await open();
-    await tap('hub-profile');
+    await openProfile();
+    await tap('hub-avatar-toggle');
     expect(screen.getByTestId('hub-avatar-none').props.accessibilityState).toMatchObject({ checked: true });
-    await tap('hub-avatar-0');
+    await tap('hub-avatar-1');
     expect(JSON.parse(localStorage.getItem('go.profile')!).avatar).toBe('🐶');
     await tap('hub-back');
+    await tap('games-go');
+    await layOut();
     await start('bot');
     expect(text('avatar-black')).toBe('🐶');
-    await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('profile-black');
+    await tap('member-edit-profile');
+    await tap('hub-avatar-toggle');
     await tap('hub-avatar-none');
     expect(JSON.parse(localStorage.getItem('go.profile')!).avatar).toBeUndefined();
   });
@@ -1433,7 +1564,7 @@ describe('options and profile', () => {
     expect(screen.getByTestId('player-black').props.accessibilityLabel).toMatch(/25k/);
   });
 
-  it('the name can be changed, but not emptied; the rating can start again from another level', async () => {
+  it('the name can be changed, but not emptied; the bot’s setup can start the rating again from another level', async () => {
     await open();
     await start('bot');
     await tap('guide');
@@ -1441,29 +1572,34 @@ describe('options and profile', () => {
     expect(screen.queryByTestId('level-value')).toBeNull();
     await tap('sheet-close');
     expect(screen.getByTestId('player-black').props.accessibilityLabel).toMatch(/^Jane Doe · 20k/);
-    await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
-    expect(text('hub-level-value')).toBe('Beginner · 20k');
+    await tap('profile-black');
+    await tap('member-edit-profile');
     await fireEvent.changeText(screen.getByTestId('hub-player-name'), '');
     await tap('hub-profile-done');
-    expect(within(screen.getByTestId('hub-profile')).getByText('Jane Doe')).toBeTruthy();
+    expect(screen.getByTestId('player-black').props.accessibilityLabel).toMatch(/^Jane Doe/);
     // The back arrow keeps a new name too.
-    await tap('hub-profile');
+    await tap('profile-black');
+    await tap('member-edit-profile');
     await fireEvent.changeText(screen.getByTestId('hub-player-name'), 'Jane Roe');
     await tap('hub-back');
-    expect(within(screen.getByTestId('hub-profile')).getByText('Jane Roe')).toBeTruthy();
+    expect(screen.getByTestId('player-black').props.accessibilityLabel).toMatch(/^Jane Roe/);
 
-    await tap('hub-profile');
+    // Go's Stats shows the level; the bot's setup changes it.
+    await tap('options');
+    await tap('new-game');
+    await tap('go-stats');
+    expect(text('hub-level-value')).toBe('Beginner · 20k');
+    await tap('stats-back');
+    await tap('hub-play-bot');
     await tap('hub-restart-rating');
     expect(screen.getByTestId('hub-restart-yes').props.accessibilityState).toMatchObject({ disabled: true });
     await tap('hub-restart-cancel');
-    expect(text('hub-level-value')).toBe('Beginner · 20k');
     await tap('hub-restart-rating');
     await tap('hub-restart-level-club');
     await tap('hub-restart-yes');
-    expect(text('hub-level-value')).toMatch(/^.+ · 5k$/);
     expect(JSON.parse(localStorage.getItem('go.profile')!)).toMatchObject({ level: 'club', games: 0 });
+    await tap('go-stats');
+    expect(text('hub-level-value')).toMatch(/^.+ · 5k$/);
   });
 
   it('starting the rating again sticks while a finished game against the bot is still on screen', async () => {
@@ -1475,8 +1611,8 @@ describe('options and profile', () => {
     await screen.findByTestId('result-card');
     expect(JSON.parse(localStorage.getItem('go.profile')!)).toMatchObject({ games: 1 });
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('new-game');
+    await tap('hub-play-bot');
     await tap('hub-restart-rating');
     await tap('hub-restart-level-club');
     await tap('hub-restart-yes');
@@ -1514,8 +1650,8 @@ describe('options and profile', () => {
     expect(kept.game.meta).toMatchObject({ mode: 'bot', coached: true });
     expect(kept.game.meta.rating).toBeUndefined();
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('new-game');
+    await tap('go-stats');
     expect(within(screen.getByTestId('hub-history')).getByText(/^9×9 · .* · With the Coach$/)).toBeTruthy();
   });
 
@@ -1540,10 +1676,125 @@ describe('options and profile', () => {
     const [kept] = JSON.parse(localStorage.getItem('go.finishedGames')!);
     expect(kept.game.meta).toMatchObject({ mode: 'bot', tookBack: true });
     expect(kept.game.meta.rating).toBeUndefined();
+    const { meta } = kept.game;
+    expect(meta.takebacks.length).toBeGreaterThanOrEqual(2);
+    expect(meta.takebacks[0]).toMatchObject({ from: 0, moves: [expect.any(Number), expect.any(Number)] });
+    expect(meta).toMatchObject({
+      bot: { level: expect.any(Number), net: expect.any(String) },
+      app: { build: 'kiban' },
+      install: expect.any(String),
+    });
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('new-game');
+    await tap('go-stats');
     expect(within(screen.getByTestId('hub-history')).getByText(/^9×9 · .* · Moves taken back$/)).toBeTruthy();
+  });
+
+  it('a finished game keeps the time of each move, and the bot, app and phone it was played on', async () => {
+    await open();
+    await start('bot');
+    await point('E5');
+    await botReplies();
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    const [kept] = JSON.parse(localStorage.getItem('go.finishedGames')!);
+    const { core, meta } = kept.game;
+    expect(core.moves).toHaveLength(2);
+    expect(meta.moveTimes).toHaveLength(2);
+    expect(meta.moveTimes[0]).toBe(0);
+    expect(meta.moveTimes[1]).toBeGreaterThanOrEqual(0);
+    expect(meta).not.toHaveProperty('takebacks');
+    expect(meta).toMatchObject({
+      app: { build: 'kiban' },
+      install: expect.any(String),
+      utcOffset: expect.any(Number),
+      bot: { net: expect.any(String) },
+    });
+  });
+
+  it('a game against the player’s own bot is chosen in the setup, moves no rating, is marked as such, and turning it off keeps the games', async () => {
+    await open();
+    await start('bot');
+    await point('E5');
+    await botReplies();
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    expect(JSON.parse(localStorage.getItem('go.profile')!)).toMatchObject({ games: 1 });
+
+    await tap('options');
+    await tap('new-game');
+    await tap('hub-play-bot');
+    expect(screen.queryByTestId('own-bot-learned')).toBeNull();
+    await tap('hub-net-own');
+    expect(text('own-bot-learned')).toBe('Stays on this phone. Learns from 1 of your moves, spread over 1 of your 1 games.');
+    expect(text('own-bot-few')).toBe('Only 1 of your moves so far, so it will play much like the regular bot for now.');
+    expect(screen.queryByTestId('hub-bot')).toBeNull();
+    expect(screen.getByTestId('hub-own-note')).toBeTruthy();
+    expect(localStorage.getItem('go.ownBot')).toBe('on');
+    // Go's bot has no pause of its own to set: only whether it plays steadily.
+    expect(screen.queryByTestId('own-bot-paced')).toBeNull();
+    await tap('own-bot-steady');
+    expect(localStorage.getItem('go.ownBot')).toBe('on:steady');
+    await tap('hub-start');
+    await point('D5');
+    await botReplies();
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    expect(screen.getByText('Played against your own bot: not rated')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('go.profile')!)).toMatchObject({ games: 1 });
+    const [own, regular] = JSON.parse(localStorage.getItem('go.finishedGames')!);
+    expect(own.game.meta.bot).toMatchObject({ model: 'own', steady: true, net: 'kata', learned: { decisions: 1, games: 1, available: 1 } });
+    expect(own.game.meta.rating).toBeUndefined();
+    expect(regular.game.meta.bot.model).toBeUndefined();
+
+    await tap('options');
+    await tap('new-game');
+    await tap('hub-play-bot');
+    expect(text('own-bot-learned')).toBe('Stays on this phone. Learns from 2 of your moves, spread over 2 of your 2 games.');
+    await tap('hub-net-kata');
+    expect(localStorage.getItem('go.ownBot')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('go.finishedGames')!)).toHaveLength(2);
+    expect(screen.getByTestId('hub-bot')).toBeTruthy();
+  });
+
+  it('the own bot reads the human-like network at the player’s level where the phone has it, and says so in the record', async () => {
+    mockHumanNet = true;
+    await open();
+    await start('bot');
+    await point('E5');
+    await botReplies();
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    await tap('options');
+    await tap('new-game');
+    await tap('hub-play-bot');
+    await tap('hub-net-own');
+    expect(screen.queryByTestId('hub-bot')).toBeNull();
+    jest.mocked(evaluateNet).mockClear();
+    await tap('hub-start');
+    await point('D5');
+    await botReplies();
+    expect(jest.mocked(evaluateNet).mock.calls.some(([name]) => name === 'test-human-net')).toBe(true);
+    await tap('profile-white');
+    const sheet = within(screen.getByTestId('bot-sheet'));
+    expect(sheet.getByText('Your own bot')).toBeTruthy();
+    expect(sheet.getByText('Plays like you · built on Human-like')).toBeTruthy();
+    expect(sheet.queryByText(/^Level \d of 7/)).toBeNull();
+    await tap('sheet-close');
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    const [own] = JSON.parse(localStorage.getItem('go.finishedGames')!);
+    expect(own.game.meta.bot).toMatchObject({ model: 'own', net: 'human', level: 1, learned: { games: 1, available: 1 } });
   });
 
   it('a move taken back stays on the game after the app restarts, and face to face undo asks nothing', async () => {
@@ -1559,12 +1810,11 @@ describe('options and profile', () => {
     expect(label('F6')).toBe('F6, empty');
     await first.unmount();
     await open();
-    await tap('hub-resume');
     await tap('undo');
     expect(label('E5')).toBe('E5, empty');
 
     await tap('options');
-    await tap('options-hub');
+    await tap('new-game');
     await startOver('human');
     await point('E5');
     await tap('undo');
@@ -1580,7 +1830,7 @@ describe('options and profile', () => {
     await tap('resign-yes');
     await screen.findByTestId('result-card');
     await tap('options');
-    await tap('options-hub');
+    await tap('new-game');
     await start('human');
     await passAnyway('pass');
     await passAnyway('pass-top');
@@ -1590,8 +1840,8 @@ describe('options and profile', () => {
     // Face to face has no menu button once the game is over; New game starts another, which has one.
     await tap('rematch');
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('new-game');
+    await tap('go-stats');
 
     const history = within(screen.getByTestId('hub-history'));
     expect(history.getAllByText(/^(Bot|Face to face)$/).map((t) => t.props.children)).toEqual(['Face to face', 'Bot']);
@@ -1620,7 +1870,7 @@ describe('options and profile', () => {
     await tap('resign-yes');
     await screen.findByTestId('result-card');
     await tap('options');
-    await tap('options-hub');
+    await tap('new-game');
     await start('human');
     await passAnyway('pass');
     await passAnyway('pass-top');
@@ -1629,8 +1879,8 @@ describe('options and profile', () => {
     await screen.findByTestId('result-card');
     await tap('rematch');
     await tap('options');
-    await tap('options-hub');
-    await tap('hub-profile');
+    await tap('new-game');
+    await tap('go-stats');
     const kept = JSON.parse(localStorage.getItem('go.finishedGames')!) as { game: { id: string } }[];
 
     await tap(`history-${kept[1].game.id}`);
@@ -1674,37 +1924,42 @@ describe('options and profile', () => {
 
   it('feedback asks a player who is not signed in to the family to sign in first', async () => {
     await open();
-    await start('bot');
-    await tap('options');
-    await tap('feedback');
+    await tap('hub-games');
+    await tap('games-feedback');
     expect(await screen.findByText('Sign in and enter the family code to send feedback.')).toBeTruthy();
     expect(screen.queryByTestId('feedback-text')).toBeNull();
     await tap('feedback-sign-in');
     expect(await screen.findByTestId('hub-player-name')).toBeTruthy();
   });
 
-  it('shows the copyright, licence and version in the main menu and the welcome', async () => {
+  it('shows the copyright, licence and version on the Games screen and the welcome', async () => {
     await open();
-    expect(text('hub-about')).toMatch(/^© 2026 JPH · AGPLv3 · [0-9]+\.[0-9]+/);
+    await tap('hub-games');
+    expect(text('games-about')).toMatch(/^© 2026 JPH · AGPLv3 · [0-9]+\.[0-9]+/);
     localStorage.removeItem('go.profile');
-    await open();
+    await render(<App />);
     expect(text('welcome-about')).toMatch(/AGPLv3/);
   });
 
-  it('shows the cover picture when the copyright line is tapped, and closes it', async () => {
+  it('shows the cover picture, with the app’s name, when the copyright line is tapped, and closes it', async () => {
     await open();
-    await tap('hub-about');
-    expect(screen.getByTestId('hub-about-cover')).toBeTruthy();
-    expect(text('hub-about-cover-about')).toMatch(/AGPLv3/);
-    await tap('hub-about-cover-close');
-    expect(screen.queryByTestId('hub-about-cover')).toBeNull();
+    await tap('hub-games');
+    await tap('games-about');
+    expect(screen.getByTestId('games-about-cover')).toBeTruthy();
+    expect(within(screen.getByTestId('games-about-cover')).getByText('Kiban')).toBeTruthy();
+    expect(within(screen.getByTestId('games-about-cover')).getByText('棋盤')).toBeTruthy();
+    expect(text('games-about-cover-about')).toMatch(/AGPLv3/);
+    await tap('games-about-cover-close');
+    expect(screen.queryByTestId('games-about-cover')).toBeNull();
   });
 
   it('lists the licences of KataGo and the other works it ships, from the cover', async () => {
     await open();
-    await tap('hub-about');
-    await tap('hub-about-cover-about');
-    expect(screen.getByText(/GNU Affero General Public License, version 3/)).toBeTruthy();
+    await tap('hub-games');
+    await tap('games-about');
+    await tap('games-about-cover-about');
+    expect(screen.getByText(/^Kiban is free software: .*GNU Affero General Public License, version 3/)).toBeTruthy();
+    expect(screen.getByText(/^The cover picture was made by JPH/)).toBeTruthy();
     expect(screen.queryByText(/KataGo Neural Network License/)).toBeNull();
     expect(screen.queryByText(/ported from its source/)).toBeNull();
     await fireEvent.press(screen.getByText('KataGo'));
@@ -1713,4 +1968,54 @@ describe('options and profile', () => {
     expect(screen.getByText(/^ONNX Runtime/)).toBeTruthy();
     expect(screen.getByText(/^react-native \d/)).toBeTruthy();
   });
+});
+
+it('places the players around the board and the guidance at the current face-to-face end', async () => {
+  const view = await render(
+    <GameBoardLayout
+      id="table"
+      facing
+      topTurn
+      top={<Text>Top</Text>}
+      bottom={<Text>Bottom</Text>}
+      options={null}
+      farOptions={null}
+      notice="Choose a piece"
+      family={null}
+      opponent={null}
+      onGames={() => {}}
+    >
+      <Text>Board</Text>
+    </GameBoardLayout>,
+  );
+  expect(within(screen.getByTestId('table-top-player')).getByText('Top')).toBeTruthy();
+  expect(within(screen.getByTestId('table-bottom-player')).getByText('Bottom')).toBeTruthy();
+  const area = screen.getByTestId('table-board-area');
+  expect(within(screen.getByTestId('table-far-status')).getByTestId('table-status')).toBeTruthy();
+  expect(area.children.indexOf(screen.getByTestId('table-far-status'))).toBeLessThan(
+    area.children.indexOf(screen.getByTestId('table-top-player')),
+  );
+  const farHeight = StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).height;
+  const nearHeight = StyleSheet.flatten(screen.getByTestId('table-near-status').props.style).height;
+  expect(farHeight).toBe(nearHeight);
+  await view.rerender(
+    <GameBoardLayout
+      id="table"
+      facing
+      topTurn={false}
+      top={<Text>Top</Text>}
+      bottom={<Text>Bottom</Text>}
+      options={null}
+      farOptions={null}
+      notice="Choose a piece"
+      family={null}
+      opponent={null}
+      onGames={() => {}}
+    >
+      <Text>Board</Text>
+    </GameBoardLayout>,
+  );
+  expect(within(screen.getByTestId('table-near-status')).getByTestId('table-status')).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).height).toBe(farHeight);
+  expect(StyleSheet.flatten(screen.getByTestId('table-near-status').props.style).height).toBe(nearHeight);
 });

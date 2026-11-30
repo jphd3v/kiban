@@ -21,20 +21,27 @@ appId: ${APP_ID}
     visible: '.*, white stone'
     timeout: 30000
 - takeScreenshot: smoke-vs-bot
+- tapOn: { id: 'profile-black' }
+- assertVisible: 'On this phone'
+- takeScreenshot: smoke-player-card
+- tapOn: { id: 'member-edit-profile' }
+- assertVisible: { id: 'hub-player-name' }
+- tapOn: { id: 'hub-back' }
+- assertVisible: 'E5, black stone'
 
+# Go opens on the game it left.
 - stopApp
 - launchApp
-- tapOn: { id: 'hub-resume' }
 - assertVisible: 'E5, black stone'
 - assertVisible: '.*, white stone'
 
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'new-game' }
 # This flow turned tap twice off for its first game; it is ticked again for the small points of 19x19.
 - runFlow:
     file: common/tap-twice.yaml
     env: { NOW: 'on' }
-# Main menu keeps the game under Continue; starting another asks to replace it.
+# The ways to play keep the game under Keep playing; starting another asks to replace it.
 - tapOn: { id: 'hub-play-human' }
 - tapOn: { id: 'hub-size-19' }
 - tapOn: { id: 'hub-start' }

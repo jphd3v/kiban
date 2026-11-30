@@ -318,6 +318,13 @@ describe('session', () => {
     expect(botHandicap(botRating(1, 9) + 500, 9)).toBe(0);
   });
 
+  it('rates no game against the player’s own bot, which has no level to rate against', () => {
+    const me = { rating: 150, games: 5 };
+    const lost = (botModel?: 'own') => run(startSession({ ...VS_AI, botModel }), { type: 'resign' });
+    expect(ratedAfter(lost(), me)).not.toBeNull();
+    expect(ratedAfter(lost('own'), me)).toBeNull();
+  });
+
   it('rates a game against a stronger level against its own, higher rating', () => {
     const me = { rating: botRating(1, 9), games: 5 };
     const lost = (bot?: BotLevel) => run(startSession({ ...VS_AI, bot }), { type: 'resign' });

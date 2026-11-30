@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactElement, useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from './theme';
 import { t } from './i18n';
 import { useReduceMotion } from './motion';
@@ -15,32 +15,40 @@ interface ButtonProps {
   /** `quiet` is outlined, for game controls that should not draw the eye from the board. */
   variant?: 'primary' | 'secondary' | 'quiet';
   disabled?: boolean;
+  /** Waiting on the server: a spinner stands in for the icon and the button cannot be pressed again. */
+  busy?: boolean;
   flex?: boolean;
   /** See `Nudge`. */
   nudge?: number | null;
 }
 
-export function Button({ label, onPress, testID, icon, variant = 'secondary', disabled, flex, nudge }: ButtonProps) {
+export function Button({ label, onPress, testID, icon, variant = 'secondary', disabled, busy, flex, nudge }: ButtonProps) {
   const primary = variant === 'primary';
+  const inactive = disabled || busy;
   return (
     <Nudge after={nudge} flex={flex}>
       <Pressable
         onPress={onPress}
-        disabled={disabled}
+        disabled={inactive}
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !!disabled }}
+        accessibilityState={{ disabled: !!inactive, busy: !!busy }}
         style={({ pressed }) => [
           styles.button,
           // Wrapped for a nudge, the wrapper takes the row's width and the button fills it.
           flex && nudge === undefined && { flex: 1 },
           primary ? styles.primary : variant === 'quiet' ? styles.quiet : styles.secondary,
-          disabled && styles.disabled,
+          // A busy button stays fully drawn so the spinner is seen; only a button that is off fades.
+          disabled && !busy && styles.disabled,
           pressed && styles.pressed,
         ]}
       >
-        {icon && <Ionicons name={icon} size={19} color={primary ? colors.accentInk : colors.accent} />}
+        {busy ? (
+          <ActivityIndicator size="small" color={primary ? colors.accentInk : colors.accent} testID={`${testID}-busy`} />
+        ) : (
+          icon && <Ionicons name={icon} size={19} color={primary ? colors.accentInk : colors.accent} />
+        )}
         <Text style={[styles.label, { color: primary ? colors.accentInk : colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
           {label}
         </Text>
@@ -57,6 +65,7 @@ export function IconButton({
   testID,
   size = 42,
   disabled,
+  busy,
   quiet,
   nudge,
 }: {
@@ -66,6 +75,8 @@ export function IconButton({
   testID: string;
   size?: number;
   disabled?: boolean;
+  /** Waiting on the server: a spinner replaces the icon and the button cannot be pressed again. */
+  busy?: boolean;
   /** Outlined, like a quiet `Button`. */
   quiet?: boolean;
   /** See `Nudge`. */
@@ -78,18 +89,22 @@ export function IconButton({
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !!disabled }}
-        disabled={disabled}
+        accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+        disabled={disabled || busy}
         hitSlop={6}
         style={({ pressed }) => [
           styles.iconButton,
           { width: size, height: size },
           quiet && styles.quiet,
-          disabled && styles.disabled,
+          disabled && !busy && styles.disabled,
           pressed && styles.pressed,
         ]}
       >
-        <Ionicons name={icon} size={20} color={colors.accent} />
+        {busy ? (
+          <ActivityIndicator size="small" color={colors.accent} testID={`${testID}-busy`} />
+        ) : (
+          <Ionicons name={icon} size={20} color={colors.accent} />
+        )}
       </Pressable>
     </Nudge>
   );
@@ -127,13 +142,16 @@ export function Segmented<T extends string | number>({
   options,
   value,
   onChange,
+  stacked,
 }: {
   options: { value: T; label: string; icon?: IconName; testID: string }[];
   value: T;
   onChange: (v: T) => void;
+  /** One option per line, for more options than fit side by side. */
+  stacked?: boolean;
 }) {
   return (
-    <View style={styles.segmented} accessibilityRole="radiogroup">
+    <View style={[styles.segmented, stacked && styles.stacked]} accessibilityRole="radiogroup">
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -144,10 +162,11 @@ export function Segmented<T extends string | number>({
             accessibilityState={{ selected }}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, selected && styles.segmentSelected]}
+            style={[styles.segment, stacked && styles.stackedSegment, selected && styles.segmentSelected]}
           >
             {o.icon && <Ionicons name={o.icon} size={17} color={selected ? colors.accent : colors.textMuted} />}
             <Text style={[styles.segmentLabel, selected && styles.segmentLabelSelected]}>{o.label}</Text>
+            {stacked && selected && <Ionicons name="checkmark" size={20} color={colors.accent} style={styles.stackedCheck} />}
           </Pressable>
         );
       })}
@@ -234,6 +253,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   segmentSelected: { backgroundColor: colors.surfaceRaised },
+  stacked: { flexDirection: 'column' },
+  stackedSegment: { flex: 0, justifyContent: 'flex-start', paddingHorizontal: 14 },
+  stackedCheck: { marginLeft: 'auto' },
   segmentLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textMuted, textAlign: 'center', flexShrink: 1 },
   checkbox: {
     flexDirection: 'row',

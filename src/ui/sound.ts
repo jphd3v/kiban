@@ -15,7 +15,8 @@ import tick from '../../assets/sounds/tick.wav';
 import turn from '../../assets/sounds/turn.wav';
 import undo from '../../assets/sounds/undo.wav';
 import win from '../../assets/sounds/win.wav';
-import type { SoundName } from './cues';
+
+export type SoundName = 'stone' | 'capture' | 'captureMany' | 'illegal' | 'pass' | 'turn' | 'tick' | 'win' | 'end' | 'undo';
 
 const SOURCES = {
   stone,

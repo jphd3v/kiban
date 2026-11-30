@@ -1,20 +1,22 @@
 /**
- * Report → GitHub issue sync, against the local database through the go_reports login
+ * Report → GitHub issue sync, against the local database through the shoutan_app_reports login
  * and an in-memory GitHub.
  */
 import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import pg from 'pg';
-import { GoApi, NewReport } from '../../src/net/api';
+import { NewReport } from '../../src/net/api';
+import { GoApi } from '../../src/games/go/online/api';
 import { issueFor, syncReports } from '../../scripts/lib/issues.mjs';
 import { authAdmin, emailSession } from '../../scripts/lib/test-identity';
 
-const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'public';
+const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'shoutan_app';
+const GAME_SCHEMA = process.env.SUPABASE_GO_SCHEMA ?? 'shoutan_app_go';
 const phoneDb = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const phone = new GoApi(phoneDb, SCHEMA);
+const phone = new GoApi(phoneDb, SCHEMA, undefined, GAME_SCHEMA);
 const db = new pg.Client({ connectionString: process.env.GO_REPORTS_DATABASE_URL });
 
 interface Issue {
@@ -160,7 +162,7 @@ describe('issue text', () => {
     assert.match(issue.body, /"mode": "online"/);
     assert.match(issue.body, /<!-- go-report-fingerprint: abc -->/);
     assert.deepEqual(issue.labels, ['from-app', 'bug', 'family']);
-    assert.match(issue.body, /\*\*Where:\*\* Shoutan ·/);
+    assert.match(issue.body, /\*\*Where:\*\* Kiban ·/);
   });
 
   it('keeps the player name, version and fingerprint from adding markup', () => {
@@ -197,10 +199,10 @@ describe('issue text', () => {
     assert.match(issue.body, /"mode": "ai"/);
   });
 
-  it('tells Shoutan Dev reports from prod by their version label', () => {
+  it('tells Kiban Dev reports from prod by their version label', () => {
     const dev = issueFor({ id: 8, kind: 'bug', message: 'x', occurrences: 1, app_version: '1.0.0 (42) dev' }, 'go');
     assert.deepEqual(dev.labels, ['from-app', 'bug', 'dev']);
-    assert.match(dev.body, /\*\*Where:\*\* Shoutan Dev/);
+    assert.match(dev.body, /\*\*Where:\*\* Kiban Dev/);
     const family = issueFor({ id: 9, kind: 'bug', message: 'x', occurrences: 1, app_version: '1.0.0 (42)' }, 'go');
     assert.deepEqual(family.labels, ['from-app', 'bug', 'family']);
   });

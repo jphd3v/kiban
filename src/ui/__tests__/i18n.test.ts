@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { setLanguage, t, TRANSLATIONS } from '../i18n';
+import { byName, setLanguage, t, TRANSLATIONS } from '../i18n';
 
 const root = join(__dirname, '../../..');
 
@@ -12,7 +12,13 @@ function sources(dir: string): string[] {
   });
 }
 
-const files = [join(root, 'App.tsx'), ...sources(join(root, 'src/ui')), ...sources(join(root, 'src/screens'))];
+const files = [
+  join(root, 'App.tsx'),
+  ...sources(join(root, 'src/account')),
+  ...sources(join(root, 'src/games')),
+  ...sources(join(root, 'src/ui')),
+  ...sources(join(root, 'src/screens')),
+];
 const code = files.map((f) => readFileSync(f, 'utf8'));
 
 /** Every text passed to `t` or `phrase` as a literal: the keys each language must have. */
@@ -51,5 +57,17 @@ describe('translations', () => {
     expect(t('You can capture {n} stones.', { n: 3 })).toBe(TRANSLATIONS.fi['You can capture {n} stones.'].replace('{n}', '3'));
     expect(t('not a key')).toBe('not a key');
     setLanguage('en');
+  });
+});
+
+describe('byName', () => {
+  afterEach(() => setLanguage('en'));
+
+  it('orders things by their names in the app’s language', () => {
+    const games = [{ name: 'Go' }, { name: 'Chess' }, { name: 'Checkers' }, { name: 'Nine Men’s Morris' }];
+    expect(byName(games).map((g) => g.name)).toEqual(['Checkers', 'Chess', 'Go', 'Nine Men’s Morris']);
+    setLanguage('fi');
+    // Go, Mylly, Shakki, Tammi
+    expect(byName(games).map((g) => g.name)).toEqual(['Go', 'Nine Men’s Morris', 'Chess', 'Checkers']);
   });
 });

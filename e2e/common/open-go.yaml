@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+# Settings' Open at goes straight into Go, so a flow about Go starts in Go's menu each time the app opens,
+# as it does for a player who plays only Go. Go asks the player's level before their first game against
+# the bot; it is given here, from the bot's setup, so every flow starts from a known level.
+- tapOn: { id: 'games-settings' }
+- scrollUntilVisible:
+    element: { id: 'open-at-go' }
+    direction: DOWN
+- tapOn: { id: 'open-at-go' }
+- tapOn: { id: 'sheet-close' }
+- tapOn: { id: 'games-go' }
+- tapOn: { id: 'hub-play-bot' }
+- tapOn: { id: 'hub-level-${LEVEL}' }
+- tapOn: { id: 'hub-back' }

@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "id": "1f6a9c24-5d8b-4e37-a2c1-9b4e7d0f3a68",
+  "startedAt": "2026-11-29T18:00:00.000Z",
+  "endedAt": "2026-11-29T18:11:00.000Z",
+  "core": {
+    "rules": 4,
+    "size": 9,
+    "komi": 7.5,
+    "setup": {
+      "black": [],
+      "white": []
+    },
+    "first": "black",
+    "moves": [76, 64, 67, 72, 58, 16, 49, 8, 40, 0, 31, 10, 22, 2, 13, 3, 4, 54, -1, -1],
+    "dead": [8, 16],
+    "result": {
+      "winner": "black",
+      "reason": "score",
+      "margin": 28.5
+    }
+  },
+  "meta": {
+    "player": "3b9d5e7f-1a2c-4d6e-8f0a-2b4c6d8e0f11",
+    "mode": "bot",
+    "you": "black",
+    "handicap": 0,
+    "moveTimes": [
+      0, 4000, 9500, 15000, 21000, 30000, 38000, 45000, 52000, 61000, 70000, 78000, 85000, 93000, 101000, 109000, 118000, 127000, 135000,
+      140000
+    ],
+    "utcOffset": 120,
+    "app": {
+      "build": "kiban",
+      "variant": "prod",
+      "version": "1.0.0",
+      "versionCode": 560
+    },
+    "install": "4e8a2c19-7b3d-4f60-9a15-c2d8e6b0f731",
+    "bot": {
+      "level": 7,
+      "net": "kata",
+      "model": "own"
+    }
+  }
+}

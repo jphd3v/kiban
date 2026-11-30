@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The README's online screenshot: John Doe, played from here through the local stack, against Jane Doe
-// on the emulator (e2e/readme-online.yaml). Needs the local stack and the Shoutan Local APK installed:
+// on the emulator (e2e/readme-online.yaml). Needs the local stack and the Kiban Local APK installed:
 //   node --import tsx scripts/readme-online.mjs
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { GoApi } from '../src/net/api.ts';
-import { MatchSync } from '../src/net/match.ts';
+import { GoApi } from '../src/games/go/online/api.ts';
+import { MatchSync } from '../src/games/go/online/match.ts';
 import { pointFromName } from '../src/go/rules.ts';
 import { emailSession } from './lib/test-identity.ts';
 import { maestroBin, maestroEnv } from './lib/maestro.mjs';
@@ -15,16 +15,18 @@ const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json
 if (!['127.0.0.1', 'localhost'].includes(new URL(status.API_URL).hostname)) throw new Error('Needs the local stack');
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const db = createClient(status.API_URL, status.SECRET_KEY, opts);
+const SCHEMA = 'shoutan_app';
+const GO_SCHEMA = 'shoutan_app_go';
 const MAILPIT_URL = status.MAILPIT_URL ?? status.INBUCKET_URL ?? 'http://127.0.0.1:54324';
 
 // Names are unique, so the players an earlier run left behind go first, with all they hold.
-const { data: earlier, error } = await db.from('players').select('id').in('name', ['Jane Doe', 'John Doe']);
+const { data: earlier, error } = await db.schema(SCHEMA).from('players').select('id').in('name', ['Jane Doe', 'John Doe']);
 if (error) throw error;
 for (const { id } of earlier) await db.auth.admin.deleteUser(id);
 
 const phone = createClient(status.API_URL, status.PUBLISHABLE_KEY, opts);
 await emailSession(db, phone);
-const peer = new GoApi(phone);
+const peer = new GoApi(phone, SCHEMA, undefined, GO_SCHEMA);
 await peer.register('John Doe', 'local-family');
 await peer.setMyAvatar('🦉');
 
@@ -33,7 +35,7 @@ const flow = spawn(
   [
     'test',
     '-e',
-    'APP_ID=io.github.jphd3v.shoutan.local',
+    'APP_ID=io.github.jphd3v.kiban.local',
     '-e',
     `MAILPIT_URL=${MAILPIT_URL}`,
     '-e',
@@ -60,8 +62,10 @@ const one = async (q) => {
 };
 
 const opponent = async () => {
-  const jane = await until(() => one(db.from('players').select('id').eq('name', 'Jane Doe').maybeSingle()));
-  const game = await until(() => one(db.from('games').select('id').eq('created_by', jane.id).eq('status', 'open').maybeSingle()));
+  const jane = await until(() => one(db.schema(SCHEMA).from('players').select('id').eq('name', 'Jane Doe').maybeSingle()));
+  const game = await until(() =>
+    one(db.schema(GO_SCHEMA).from('games').select('id').eq('created_by', jane.id).eq('status', 'open').maybeSingle()),
+  );
   await peer.joinGame(game.id);
   const sync = new MatchSync(peer, game.id, (await peer.me()).id, (p) => {
     throw new Error(`integrity problem at ${p.n}: ${p.reason}`);

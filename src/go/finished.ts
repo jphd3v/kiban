@@ -29,7 +29,10 @@
  *   and asks for an update (`NewerRecord`), instead of replaying a different game.
  * - The server checks records with `valid_game_record` (the baseline migration `20261024120000_go`,
  *   `20261025160000_game_record_coached`, which learned `coached`, and
- *   `20261025220000_game_record_took_back`, which learned `tookBack`).
+ *   `20261025220000_game_record_took_back`, which learned `tookBack`, and
+ *   `20261129120000_game_record_context`, which learned `moveTimes`, `takebacks`, `utcOffset`, `app`, `install` and `bot`, and
+ *   `20261129130000_game_record_own_bot`, which learned `bot.model`, and
+ *   `20261130140000_game_record_build_commit`, which learned `app.commit`).
  *   It accepts exactly the format-1 records `readFinished` reads, under any rules version, except
  *   that it also refuses fields it does not know: the server learns a format, and any field added
  *   to one, before an app writes it. The golden records in `__tests__/records/` are read by both,
@@ -45,17 +48,15 @@ import {
   handicapPoints,
   maxHandicap,
   newGame,
-  pass,
-  play,
   resign,
-  resumePlay,
   RULES_VERSION,
   setDead,
   situationKey,
   Stone,
   WHITE,
 } from './rules';
-import { encodeMoves, PASS } from './saved';
+import { replayMove } from './replay';
+import { encodeMoves, isLearned, PASS, type OwnLearned } from './saved';
 
 export const RECORD_FORMAT = 1;
 
@@ -79,6 +80,16 @@ export interface GameCore {
 }
 
 /** What the app knows about a game beyond replaying it. Fields may be added; none is needed to replay. */
+/** Moves taken back: the game kept `from` moves and these were taken off, as `core.moves` writes them. */
+export interface Takeback {
+  from: number;
+  moves: number[];
+  /** Milliseconds from the first move to each of the moves taken off, when known. */
+  times?: number[];
+  /** Milliseconds from the first move to the takeback, when known. */
+  at?: number;
+}
+
 export interface GameMeta {
   /** The phone owner's account id; absent for a game played signed out. Always there online. */
   player?: string;
@@ -96,6 +107,18 @@ export interface GameMeta {
   coached?: true;
   /** Against the bot, the owner took a move back, so the game moved no rating. */
   tookBack?: true;
+  /** Milliseconds from the first move to each of `core.moves`, in the same order; absent when not known for every move. */
+  moveTimes?: number[];
+  /** Every takeback in the order made, face to face too; `core.moves` holds only the moves kept. */
+  takebacks?: Takeback[];
+  /** The phone's offset from UTC in minutes when the game started, east positive. */
+  utcOffset?: number;
+  /** The app the game was played in; `variant` tells test builds from the released one, and `commit` names the code. */
+  app?: { build: string; variant: string; version: string; versionCode: number; commit?: string };
+  /** The installation of the app the game was played on. */
+  install?: string;
+  /** Against the bot, the level and network it played; `model: 'own'` when it played like the owner, learned from their games, which moves no rating, and `steady: true` when it played the move the owner would most likely make. With `model`, `level` is the level that suited the owner, which set the strength it started from, `net` the network it read, and `learned` what it had learned from. */
+  bot?: { level: number; net: string; model?: 'own'; steady?: true; learned?: OwnLearned };
 }
 
 export interface FinishedGame {
@@ -133,6 +156,12 @@ export interface FinishedContext {
   rating?: GameMeta['rating'];
   coached?: boolean;
   tookBack?: boolean;
+  moveTimes?: readonly number[];
+  takebacks?: readonly Takeback[];
+  utcOffset?: number;
+  app?: GameMeta['app'];
+  install?: string;
+  bot?: GameMeta['bot'];
 }
 
 /** The record of a game that is over, or null while it is still on. */
@@ -145,6 +174,7 @@ export function finishedGame(game: GameState, ctx: FinishedContext): FinishedGam
   const endedAt = utc(ctx.endedAt);
   const startedAt = utc(ctx.startedAt ?? ctx.endedAt);
   const rating = ctx.rating;
+  const moves = encodeMoves(game.moves);
   return {
     format: RECORD_FORMAT,
     id: ctx.id,
@@ -157,7 +187,7 @@ export function finishedGame(game: GameState, ctx: FinishedContext): FinishedGam
       komi: game.komi,
       setup: { black: stones, white: [] },
       first: stones.length ? 'white' : 'black',
-      moves: encodeMoves(game.moves),
+      moves,
       dead: result.reason === 'score' ? [...game.dead].sort((a, b) => a - b) : [],
       result: {
         winner: result.winner,
@@ -177,9 +207,22 @@ export function finishedGame(game: GameState, ctx: FinishedContext): FinishedGam
         : {}),
       ...(ctx.coached ? { coached: true as const } : {}),
       ...(ctx.tookBack ? { tookBack: true as const } : {}),
+      ...(ctx.moveTimes?.length === moves.length && moves.length > 0 ? { moveTimes: [...ctx.moveTimes] } : {}),
+      ...(ctx.takebacks?.length ? { takebacks: ctx.takebacks.map(copyTakeback) } : {}),
+      ...(ctx.utcOffset !== undefined ? { utcOffset: ctx.utcOffset } : {}),
+      ...(ctx.app ? { app: { ...ctx.app } } : {}),
+      ...(ctx.install ? { install: ctx.install } : {}),
+      ...(ctx.bot ? { bot: { ...ctx.bot } } : {}),
     },
   };
 }
+
+const copyTakeback = (t: Takeback): Takeback => ({
+  from: t.from,
+  moves: [...t.moves],
+  ...(t.times ? { times: [...t.times] } : {}),
+  ...(t.at !== undefined ? { at: t.at } : {}),
+});
 
 /** Rules versions a record may name, from this app's to far beyond any there will be: bounded so both sides read the same number. */
 const MAX_RULES = 1000;
@@ -269,6 +312,61 @@ function validCore(c: unknown): c is GameCore {
   );
 }
 
+/** Far beyond any game's length, so the numbers stay ones both sides store alike. */
+const TIME_LIMIT = 1e10;
+const isMs = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= TIME_LIMIT;
+const isText = (x: unknown): x is string => typeof x === 'string' && x.length >= 1 && x.length <= 64;
+
+function validTakeback(t: unknown, size: number): boolean {
+  if (!isObject(t) || !Number.isInteger(t.from) || (t.from as number) < 0 || !Array.isArray(t.moves) || t.moves.length === 0) return false;
+  return (
+    isPoints(t.moves, PASS, size) &&
+    (t.times === undefined || (Array.isArray(t.times) && t.times.length === t.moves.length && t.times.every(isMs))) &&
+    (t.at === undefined || isMs(t.at))
+  );
+}
+
+/** The commit a build was made from: twelve hex digits, then `-dirty` when it had changes of its own. */
+const COMMIT = /^[0-9a-f]{12}(-dirty)?$/;
+
+function validContext(m: JsonObject, core: GameCore): boolean {
+  const { moveTimes, takebacks, utcOffset, app, install, bot } = m;
+  return (
+    (moveTimes === undefined ||
+      (Array.isArray(moveTimes) &&
+        moveTimes.length === core.moves.length &&
+        moveTimes.length > 0 &&
+        moveTimes.every((t, i) => isMs(t) && (i === 0 || t >= (moveTimes[i - 1] as number))))) &&
+    (takebacks === undefined ||
+      (m.mode !== 'online' &&
+        Array.isArray(takebacks) &&
+        takebacks.length > 0 &&
+        takebacks.length <= 10000 &&
+        takebacks.every((t) => validTakeback(t, core.size)))) &&
+    (utcOffset === undefined || (Number.isInteger(utcOffset) && Math.abs(utcOffset as number) <= 1440)) &&
+    (app === undefined ||
+      (isObject(app) &&
+        isText(app.build) &&
+        isText(app.variant) &&
+        isText(app.version) &&
+        Number.isInteger(app.versionCode) &&
+        (app.versionCode as number) >= 0 &&
+        (app.versionCode as number) <= 1e9 &&
+        (app.commit === undefined || (typeof app.commit === 'string' && COMMIT.test(app.commit))))) &&
+    (install === undefined || isText(install)) &&
+    (bot === undefined ||
+      (m.mode === 'bot' &&
+        isObject(bot) &&
+        Number.isInteger(bot.level) &&
+        (bot.level as number) >= 1 &&
+        (bot.level as number) <= 100 &&
+        isText(bot.net) &&
+        (bot.model === undefined || (bot.model === 'own' && m.rating === undefined)) &&
+        (bot.steady === undefined || (bot.steady === true && bot.model === 'own')) &&
+        (bot.learned === undefined || (isLearned(bot.learned) && bot.model === 'own'))))
+  );
+}
+
 function validMeta(m: unknown, core: GameCore): m is GameMeta {
   if (!isObject(m) || !MODES.includes(m.mode)) return false;
   const r = m.rating;
@@ -284,7 +382,8 @@ function validMeta(m: unknown, core: GameCore): m is GameMeta {
     handicapSetup(core.size, handicap as number).join() === core.setup.black.join() &&
     (r === undefined || (isObject(r) && isRating(r.before) && isRating(r.after) && isRating(r.opponent))) &&
     (m.coached === undefined || (m.coached === true && r === undefined)) &&
-    (m.tookBack === undefined || (m.tookBack === true && r === undefined && m.mode === 'bot'))
+    (m.tookBack === undefined || (m.tookBack === true && r === undefined && m.mode === 'bot')) &&
+    validContext(m, core)
   );
 }
 
@@ -316,6 +415,22 @@ export const sameResult = (a: FinishedGame, b: FinishedGame) =>
   a.core.result.margin === b.core.result.margin &&
   a.core.dead.join() === b.core.dead.join();
 
+/** The position a record's game starts from: its setup stones and the colour that moves first. */
+export function startPosition(core: Pick<GameCore, 'size' | 'komi' | 'setup' | 'first'>): GameState {
+  const board: Stone[] = new Array<Stone>(core.size * core.size).fill(EMPTY);
+  for (const p of core.setup.black) board[p] = BLACK;
+  for (const p of core.setup.white) board[p] = WHITE;
+  // A readable record's setup is the handicap stones, so a replay looking back starts from them too (`startOf`).
+  const stones = core.setup.black.length;
+  return {
+    ...newGame(core.size, core.komi, 0),
+    ...(stones > 1 ? { handicap: stones } : {}),
+    board,
+    toPlay: core.first,
+    seen: new Set([situationKey(board, core.first)]),
+  };
+}
+
 export type Replay = { ok: true; game: GameState } | { ok: false; problem: string };
 
 /**
@@ -325,23 +440,11 @@ export type Replay = { ok: true; game: GameState } | { ok: false; problem: strin
 export function replayFinished(f: FinishedGame): Replay {
   const { core } = f;
   if (core.rules !== RULES_VERSION) return { ok: false, problem: `rules ${core.rules} unknown` };
-  const board: Stone[] = new Array<Stone>(core.size * core.size).fill(EMPTY);
-  for (const p of core.setup.black) board[p] = BLACK;
-  for (const p of core.setup.white) board[p] = WHITE;
-  let g: GameState = {
-    ...newGame(core.size, core.komi, 0),
-    board,
-    toPlay: core.first,
-    seen: new Set([situationKey(board, core.first)]),
-  };
+  let g = startPosition(core);
   for (const [i, m] of core.moves.entries()) {
-    if (g.phase === 'scoring') g = resumePlay(g);
-    if (m === PASS) g = pass(g);
-    else {
-      const r = play(g, m);
-      if (!r.ok) return { ok: false, problem: `move ${i + 1} refused: ${r.reason}` };
-      g = r.state;
-    }
+    const r = replayMove(g, m === PASS ? { kind: 'pass' } : { kind: 'play', point: m });
+    if (!r.ok) return { ok: false, problem: `move ${i + 1} refused: ${r.reason}` };
+    g = r.state;
   }
   const { result } = core;
   if (result.reason === 'resign') g = resign(g, result.winner === 'black' ? 'white' : 'black');
@@ -363,8 +466,27 @@ const KNOWN: Record<string, readonly string[]> = {
   core: ['rules', 'size', 'komi', 'setup', 'first', 'moves', 'dead', 'result'],
   'core.setup': ['black', 'white'],
   'core.result': ['winner', 'reason', 'margin'],
-  meta: ['player', 'mode', 'onlineGame', 'opponent', 'you', 'handicap', 'rating', 'coached', 'tookBack'],
+  meta: [
+    'player',
+    'mode',
+    'onlineGame',
+    'opponent',
+    'you',
+    'handicap',
+    'rating',
+    'coached',
+    'tookBack',
+    'moveTimes',
+    'takebacks',
+    'utcOffset',
+    'app',
+    'install',
+    'bot',
+  ],
   'meta.rating': ['before', 'after', 'opponent'],
+  'meta.app': ['build', 'variant', 'version', 'versionCode', 'commit'],
+  'meta.bot': ['level', 'net', 'model', 'steady', 'learned'],
+  'meta.bot.learned': ['decisions', 'games', 'available'],
 };
 
 function withUnknownFrom<T extends object>(old: T, next: T, path: string): T {

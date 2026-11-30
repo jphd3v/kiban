@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+---
+# Nine Men's Morris against the bot from the Games screen: a piece, the bot's answer, resigning, the
+# game in Stats from the board's foot and from the profile, and the Games screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- tapOn: { id: 'games-mill' }
+- tapOn: { id: 'mill-play-bot' }
+- tapOn: { id: 'mill-start' }
+- tapOn: { id: 'pt-d7' }
+- extendedWaitUntil:
+    visible: 'Tester, to play.*'
+    timeout: 10000
+- assertVisible: 'd7, white piece'
+- assertVisible: '.*, black piece'
+- takeScreenshot: mill-bot
+- tapOn: { id: 'mill-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'mill-new-game' }
+- tapOn: { id: 'mill-stats' }
+- assertVisible: 'Won 0 · Lost 1 · Drawn 0 · Left 0'
+- takeScreenshot: mill-stats
+- back
+- tapOn: { id: 'mill-games' }
+- assertVisible: { id: 'games-mill' }
+- tapOn: { id: 'games-profile' }
+- scrollUntilVisible:
+    element: { id: 'hub-stats' }
+- tapOn: { id: 'hub-stats' }
+- assertVisible: { id: 'stats-all' }
+- takeScreenshot: stats-all
+- tapOn: { id: 'stats-back' }
+- tapOn: { id: 'hub-back' }
+- assertVisible: { id: 'games-mill' }

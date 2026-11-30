@@ -3,6 +3,7 @@
  * rejections. Import this module first so errors during startup are caught too.
  */
 import 'expo-sqlite/localStorage/install';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { versionLabel } from '../config';
 import { ReportContext, Reporter } from './reporter';
@@ -13,6 +14,19 @@ let contextExtras: () => Record<string, unknown> = () => ({});
 /** Adds details such as the player name and the current game to every report. */
 export function setReportContext(extras: () => Record<string, unknown>) {
   contextExtras = extras;
+}
+
+/**
+ * While a game's screen is open, every report says what is on its board: the game, how it is played,
+ * the position and moves, and the line above the board. Feedback written elsewhere, such as on the
+ * Games screen, isn't about the game, so it is cleared when the screen closes.
+ */
+export function useGameReport(game: string, screen: Record<string, unknown>) {
+  const key = JSON.stringify(screen);
+  useEffect(() => {
+    setReportContext(() => ({ game, screen: JSON.parse(key) as unknown }));
+    return () => setReportContext(() => ({}));
+  }, [game, key]);
 }
 
 export const reporter = new Reporter(

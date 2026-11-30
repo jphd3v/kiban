@@ -1,6 +1,6 @@
 kata1-b10c128.onnx is the KataGo network kata1-b10c128-s1141046784-d204142634 from
 https://katagotraining.org/networks/, converted to ONNX by scripts/convert-net.py in
-https://github.com/jphd3v/shoutan. It is under the KataGo Neural Network License
+https://github.com/jphd3v/kiban. It is under the KataGo Neural Network License
 (https://katagotraining.org/network_license/):
 
 KataGo Neural Network License
@@ -26,7 +26,7 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 b18c384nbt-humanv0.onnx is KataGo's human-style network b18c384nbt-humanv0, released with KataGo
 v1.15.0 (https://github.com/lightvector/KataGo/releases/tag/v1.15.0), exported to ONNX by
-scripts/export-human-net.py in https://github.com/jphd3v/shoutan. It is under the licence of the KataGo
+scripts/export-human-net.py in https://github.com/jphd3v/kiban. It is under the licence of the KataGo
 repository (https://github.com/lightvector/KataGo/blob/master/LICENSE):
 
 Copyright 2025 David J Wu ("lightvector") and/or other authors of the content in this repository.

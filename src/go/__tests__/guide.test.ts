@@ -39,12 +39,11 @@ describe('allLiberties', () => {
     });
   });
 
-  it('leaves out liberties inside territory one colour already holds', () => {
-    // B4 is enclosed by black alone: a point Black holds, not a liberty to watch.
+  it('marks liberties inside territory too, where the board draws them over the territory square', () => {
+    // B4 is enclosed by black alone, and still a liberty of each black stone around it.
     const g = position(['.X...', 'X.X..', '.X...', '.....', '.....']);
-    const points = allLiberties(g).map((l) => l.point);
-    expect(points).not.toContain(pointFromName(5, 'B4'));
-    expect(points).toContain(pointFromName(5, 'C5'));
+    const b4 = allLiberties(g).find((l) => l.point === pointFromName(5, 'B4'));
+    expect(b4).toMatchObject({ black: true, white: false });
   });
 
   it('a connected group lists each liberty once, however many of its stones touch it', () => {

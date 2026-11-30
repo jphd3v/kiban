@@ -1,6 +1,6 @@
 appId: ${APP_ID}
 ---
-# From the main menu, sets "Tap twice to place a stone" in Settings to ${NOW} (on or off), then returns to the menu.
+# From the ways to play over Go's board, sets "Tap twice to place a stone" in Settings to ${NOW} (on or off), then returns to them.
 - scrollUntilVisible:
     element: { id: 'hub-options' }
     direction: DOWN
@@ -14,9 +14,9 @@ appId: ${APP_ID}
       - tapOn: { id: 'confirm-moves' }
 - assertVisible: 'Tap twice to place a stone ${NOW}'
 - scrollUntilVisible:
-    element: { id: 'hub-back' }
+    element: { id: 'sheet-close' }
     direction: UP
-- tapOn: { id: 'hub-back' }
+- tapOn: { id: 'sheet-close' }
 - scrollUntilVisible:
     element: { id: 'hub-play-bot' }
     direction: UP

@@ -115,6 +115,15 @@ describe('saved games', () => {
     expect(savedMeta({ ...stored, coached: 'yes' })).toEqual({ id: 'abc', startedAt: null });
   });
 
+  it('keeps the move times and takebacks, so a game picked up after a restart goes on with them', () => {
+    const s = run(startSession(HOTSEAT), tap('E5'));
+    const meta = { id: 'abc', startedAt: null, moveTimes: [0], takebacks: [{ from: 0, moves: [3], times: [100], at: 200 }] };
+    const stored = JSON.parse(JSON.stringify(savedGame(s, meta)));
+    expect(savedMeta(stored)).toEqual(meta);
+    expect(savedMeta({ ...stored, moveTimes: ['soon'] })).toEqual({ id: 'abc', startedAt: null, takebacks: meta.takebacks });
+    expect(savedMeta({ ...stored, takebacks: [{ from: 'a' }] })).toEqual({ id: 'abc', startedAt: null, moveTimes: [0] });
+  });
+
   it('rejects anything that does not replay', () => {
     const good = JSON.parse(JSON.stringify(savedGame(run(startSession(HOTSEAT), tap('E5')))));
     expect(restoreGame(null)).toBeNull();

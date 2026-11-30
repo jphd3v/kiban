@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "game": "mill",
+  "rules": 1,
+  "mode": "bot",
+  "startedAt": "2026-11-22T18:00:00.000Z",
+  "endedAt": "2026-11-22T18:02:14.000Z",
+  "utcOffset": 120,
+  "app": {
+    "build": "kiban",
+    "variant": "local",
+    "version": "1.0.0",
+    "versionCode": 500
+  },
+  "install": "11111111-1111-4111-8111-111111111111",
+  "seats": {
+    "white": {
+      "kind": "you",
+      "name": "Tester",
+      "avatar": "fox",
+      "player": "p-1"
+    },
+    "black": {
+      "kind": "bot",
+      "seed": 11
+    }
+  },
+  "you": "white",
+  "moves": [
+    {
+      "kind": "place",
+      "to": 15,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 13,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 6,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 14,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 12,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 1,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 7,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 0,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 23,
+      "remove": 0,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 0,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 2,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 5,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 21,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 9,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 17,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 10,
+      "color": "black"
+    },
+    {
+      "kind": "place",
+      "to": 8,
+      "color": "white"
+    },
+    {
+      "kind": "place",
+      "to": 19,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 23,
+      "to": 22,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 5,
+      "to": 4,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 22,
+      "to": 23,
+      "remove": 19,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 10,
+      "to": 11,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 23,
+      "to": 16,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 13,
+      "to": 5,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 16,
+      "to": 23,
+      "remove": 14,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 5,
+      "to": 13,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 15,
+      "to": 14,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 4,
+      "to": 3,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 23,
+      "to": 15,
+      "remove": 13,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 11,
+      "to": 10,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 14,
+      "to": 13,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 3,
+      "to": 11,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 6,
+      "to": 5,
+      "remove": 10,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 11,
+      "to": 3,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 5,
+      "to": 4,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 3,
+      "to": 11,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 15,
+      "to": 14,
+      "remove": 1,
+      "color": "white"
+    },
+    {
+      "kind": "move",
+      "from": 0,
+      "to": 6,
+      "color": "black"
+    },
+    {
+      "kind": "move",
+      "from": 7,
+      "to": 15,
+      "remove": 9,
+      "color": "white"
+    }
+  ],
+  "moveTimes": [
+    0, 3500, 7000, 10500, 14000, 17500, 21000, 24500, 28000, 31500, 35000, 38500, 42000, 45500, 49000, 52500, 56000, 59500, 63000, 66500,
+    70000, 73500, 77000, 80500, 84000, 87500, 91000, 94500, 98000, 101500, 105000, 108500, 112000, 115500, 119000, 122500, 126000, 129500,
+    133000
+  ],
+  "final": "..w.w.b.w..bwwww.w...w.. b 0 0",
+  "result": {
+    "winner": "white",
+    "reason": "pieces"
+  }
+}

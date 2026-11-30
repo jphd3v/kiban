@@ -73,19 +73,19 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: vs-bot-midgame
 
-# The game survives the app being stopped: the menu offers to continue it.
+# The game survives the app being stopped: Go opens on it.
 - stopApp
 - launchApp
 - waitForAnimationToEnd
-- assertVisible: { id: 'hub-resume', text: 'Continue.*9×9 · Bot · Move 4' }
-- tapOn: { id: 'hub-resume' }
 - assertVisible: 'C3, black stone'
 - assertVisible: 'D4, black stone'
 - assertVisible: { id: 'player-black', text: '.*, to play' }
 
-# New game opens the setup for another game against the bot; starting it clears the board.
+# New game lays the ways to play over the board; another game against the bot clears it.
 - tapOn: { id: 'options' }
 - tapOn: { id: 'new-game' }
+- assertVisible: { id: 'hub-resume', text: 'Keep playing.*9×9 · Bot · Move 4' }
+- tapOn: { id: 'hub-play-bot' }
 - scrollUntilVisible:
     element: { id: 'hub-start' }
     direction: DOWN
@@ -95,8 +95,12 @@ appId: ${APP_ID}
 
 # A handicap game starts with Black's stones on the board, and the bot plays first as White.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'new-game' }
 - tapOn: { id: 'hub-play-bot' }
+# The setup's choices scroll above Start, which stays at the foot.
+- scrollUntilVisible:
+    element: { id: 'hub-game-settings' }
+    direction: DOWN
 - tapOn: { id: 'hub-game-settings' }
 - scrollUntilVisible:
     element: { id: 'hub-handicap-more' }
@@ -121,8 +125,8 @@ appId: ${APP_ID}
 - assertVisible: '.*, white stone'
 - takeScreenshot: vs-bot-handicap
 - tapOn: { id: 'options' }
-# Main menu keeps the game under Continue.
-- tapOn: { id: 'options-hub' }
+# New game keeps the game under Keep playing.
+- tapOn: { id: 'new-game' }
 - assertVisible: { id: 'hub-resume' }
 - tapOn: { id: 'hub-play-bot' }
 - scrollUntilVisible:
@@ -142,7 +146,7 @@ appId: ${APP_ID}
 
 # Ticking "Tap twice to place a stone" again in Settings makes a move a preview tap and a confirming tap, here on 13x13.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'new-game' }
 - runFlow:
     file: common/tap-twice.yaml
     env: { NOW: 'on' }
@@ -174,7 +178,7 @@ appId: ${APP_ID}
 
 # The rules sheet, from the menu at the top right.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'help' }
+- tapOn: { id: 'hub-rules' }
 - waitForAnimationToEnd
 - assertVisible: 'Rules'
 - assertVisible: '2. Surround to capture'

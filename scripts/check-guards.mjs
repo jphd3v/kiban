@@ -8,6 +8,7 @@
 // the merge base of HEAD and main. `--staged` checks only the staged diff.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const tryGit = (...args) => {
@@ -57,6 +58,8 @@ const testedModule = (p) => {
   const m = /^(.*\/)__tests__\/([^/]+)\.test\.tsx?$/.exec(p);
   return m ? [`${m[1]}${m[2]}.ts`, `${m[1]}${m[2]}.tsx`] : [];
 };
+// The history up to the cutover, and each schema's later migrations (scripts/lib/schema.mjs).
+const MIGRATION = /^supabase\/(migrations|schemas\/[^/]+)\//;
 for (const [status, path] of nameStatus) {
   const p = relative(path);
   if (
@@ -65,10 +68,10 @@ for (const [status, path] of nameStatus) {
     !testedModule(p).some((m) => deleted.has(m))
   )
     problems.push(`${p}: test deleted`);
-  if (status !== 'A' && /^supabase\/migrations\//.test(p)) {
+  if (status !== 'A' && MIGRATION.test(p)) {
     problems.push(`${p}: an existing migration was changed; add a new migration instead`);
   }
-  if (status === 'A' && /^supabase\/migrations\/.*\.sql$/.test(p)) problems.push(...migrationRisks(p, readFileSync(p, 'utf8')));
+  if (status === 'A' && MIGRATION.test(p) && p.endsWith('.sql')) problems.push(...migrationRisks(p, readFileSync(p, 'utf8')));
 }
 
 /**
@@ -91,9 +94,11 @@ function migrationRisks(p, sql) {
     ].join('|'),
     'i',
   );
-  const earlier = readdirSync('supabase/migrations')
-    .filter((f) => f.endsWith('.sql') && `supabase/migrations/${f}` !== p)
-    .map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8'))
+  // The history defined what the cutover moved into every schema; a schema's folder adds its own.
+  const earlier = [...new Set(['supabase/migrations', dirname(p)])]
+    .flatMap((dir) => readdirSync(dir).map((f) => `${dir}/${f}`))
+    .filter((f) => f.endsWith('.sql') && f !== p)
+    .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
   const definedBefore = (name) => new RegExp(String.raw`create\s+(or\s+replace\s+)?function\s+public\.${name}\s*\(`, 'i').test(earlier);
   const found = [];

@@ -45,3 +45,10 @@ yarn-error.*
 # Gradle output of local native modules
 modules/*/android/build/
 modules/*/android/.cxx/
+
+# fastlane installed into the repository: bundle config set --local path vendor/bundle
+/.bundle/
+/vendor/bundle/
+# written by every fastlane run
+/fastlane/README.md
+/fastlane/report.xml

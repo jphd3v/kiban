@@ -11,13 +11,16 @@ import { after, describe, it } from 'node:test';
 import { estimateDead } from '../../src/go/ai';
 import { BLACK, chainAt, Color, pointFromName } from '../../src/go/rules';
 import { parseSgf, replaySgf, SgfGame } from '../../src/go/sgf';
-import { GoApi } from '../../src/net/api';
+import { GoApi } from '../../src/games/go/online/api';
 import { authAdmin, emailSession } from '../../scripts/lib/test-identity';
-import { Lobby } from '../../src/net/lobby';
-import { IntegrityProblem, MatchSync, MatchView } from '../../src/net/match';
-import { GameEvent } from '../../src/online/log';
+import { Family } from '../../src/net/family';
+import { loadGo, Lobby, type GoLoad } from '../../src/games/go/online/lobby';
+import { OnlineGames } from '../../src/net/onlineGames';
+import { IntegrityProblem, MatchSync, MatchView } from '../../src/games/go/online/match';
+import { GameEvent } from '../../src/games/go/online/log';
 
-const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'public';
+const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'shoutan_app';
+const GAME_SCHEMA = process.env.SUPABASE_GO_SCHEMA ?? 'shoutan_app_go';
 const FAMILY = 'local-family';
 const LONG = { timeout: 120_000 };
 
@@ -29,14 +32,24 @@ after(async () => {
   }
 });
 
+/** Go's lobby over the family and the shell's online games, as the app builds them. */
+function lobbyOf(api: GoApi, onError?: (e: unknown) => void) {
+  const family = new Family(api, onError);
+  const online = new OnlineGames(family, [['go', { load: (me) => loadGo(api, me) }]]);
+  online.start();
+  const lobby = new Lobby(family, () => online.loaded('go') as GoLoad | undefined, api);
+  lobby.start();
+  return lobby;
+}
+
 /** A phone with the app's lobby; `id` once it has joined the family. */
 function phone() {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   clients.push(db);
-  const api = new GoApi(db, SCHEMA);
-  return { db, api, lobby: new Lobby(api, (e) => assert.fail(`lobby reported ${String(e)}`)) };
+  const api = new GoApi(db, SCHEMA, undefined, GAME_SCHEMA);
+  return { db, api, lobby: lobbyOf(api, (e) => assert.fail(`lobby reported ${String(e)}`)) };
 }
 
 // Names are unique and the database keeps players between runs, so every name carries its own mark.
@@ -50,7 +63,7 @@ clients.push(admin);
 async function member(name: string) {
   const p = phone();
   await emailSession(admin, p.db);
-  assert.equal(await p.lobby.register(named(name), FAMILY), true);
+  assert.equal(await p.lobby.family.register(named(name), FAMILY), true);
   return { ...p, id: p.lobby.state().me!.id };
 }
 
@@ -116,15 +129,15 @@ describe('joining the family', () => {
     await emailSession(admin, p.db);
     await p.lobby.refresh();
     assert.equal(p.lobby.state().me, null);
-    assert.equal(await p.lobby.register(first, 'not-the-code'), false);
+    assert.equal(await p.lobby.family.register(first, 'not-the-code'), false);
     assert.equal(p.lobby.state().problem, 'wrongFamilyCode');
     assert.equal(p.lobby.state().me, null);
 
-    assert.equal(await p.lobby.register(`  ${first}  `, FAMILY), true);
+    assert.equal(await p.lobby.family.register(`  ${first}  `, FAMILY), true);
     assert.equal(p.lobby.state().problem, null);
     assert.equal(p.lobby.state().me?.name, first);
 
-    assert.equal(await p.lobby.rename(renamed), true);
+    assert.equal(await p.lobby.family.rename(renamed), true);
     const other = await member('Grandson');
     const id = (await p.lobby.create(9, 'white'))!;
     await other.lobby.refresh();
@@ -284,7 +297,7 @@ describe('real life', () => {
       await act(seats[color], { kind: 'play', color, point: pointFromName(9, name) });
 
     // White closes the game and opens it later from the lobby, on a fresh screen.
-    const lobby = new Lobby(white.api);
+    const lobby = lobbyOf(white.api);
     await lobby.refresh();
     assert.equal(await lobby.open(id), id);
     const back = new MatchSync(white.api, id, white.id, noProblem);

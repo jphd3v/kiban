@@ -35,6 +35,10 @@ export function phoneLanguage(): Language {
 let current: Language = phoneLanguage();
 
 export const language = () => current;
+
+/** Things named by a phrase, in the order of their names in the app's language. */
+export const byName = <T extends { name: string }>(items: readonly T[]): T[] =>
+  [...items].sort((a, b) => t(a.name).localeCompare(t(b.name), current));
 export function setLanguage(l: Language) {
   current = l;
 }

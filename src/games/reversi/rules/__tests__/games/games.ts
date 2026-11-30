@@ -1,0 +1,51 @@
+/** Real games as their transcripts give them, with the score each ended with. See README.md. */
+export const GAMES: { name: string; source: string; transcript: string; black: number; white: number; passes: number }[] = [
+  {
+    name: 'Takahashi–Takanashi, WOC 2019 final',
+    source: 'https://woc2019.worldothello.org/live/woc2019_round14.htm',
+    transcript: 'F5D6C4D3C3F4F6F3E6E7C6G6E2D7F8C5E3C7D8E8F7G5B5C8B8B4B6A5A3A4A6C2D2B3A2F1E1B7D1F2B2A1G2C1B1G3H6H7H5A7H2G8H8G4A8G7H4H3G1H1',
+    black: 30,
+    white: 34,
+    passes: 0,
+  },
+  {
+    name: 'Takanashi–Takahashi, WOC 2019 final',
+    source: 'https://woc2019.worldothello.org/live/woc2019_round14.htm',
+    transcript: 'F5F6E6F4E3C5C4D6B5D3C3E2F3G4F1D1H4G3C6G5H5G6E1G1F2H2F7D2H3H6C7D7C1B1C2B6D8E7E8A4B4B2A5A6B3A3G7F8G8H7A7B8H8A8H1G2C8B7A1A2',
+    black: 32,
+    white: 32,
+    passes: 0,
+  },
+  {
+    name: 'Takahashi–Takanashi, WOC 2019 final, the other game',
+    source: 'https://woc2019.worldothello.org/live/woc2019_round14.htm',
+    transcript: 'F5D6C4D3C3F4F6F3E6E7C6G6G5F7E2C7D8C5B5E8F8B3D7B6E3G3A6G4C8B7A3D2E1C2B1B8B4G7H8A4A8G8F2C1D1G1B2A1F1A7A2A5H2H3H1H7H6G2H5H4',
+    black: 47,
+    white: 17,
+    passes: 1,
+  },
+  {
+    name: 'Kraczyk–Lee Chun Wai, WOC 2019 round 13',
+    source: 'https://woc2019.worldothello.org/live/woc2019_round13.htm',
+    transcript: 'F5F6E6F4G5E7E3F3D3H6G4C6D6C5F7G6C4H3G3D7B5H2G7F2B6C7F1G2H1G1H4H5H7H8G8F8D8E8C8A6A5A4B4A3B3A7B7B8A8E2B2A2A1B1C1C3C2D2E1D1',
+    black: 19,
+    white: 45,
+    passes: 6,
+  },
+  {
+    name: 'Wettergren–Sohr, WOC 2019 round 13',
+    source: 'https://woc2019.worldothello.org/live/woc2019_round13.htm',
+    transcript: 'F5F6E6F4G6C5G4G5F3E3D3H4H3H2C3C4G3H7D6C7D7F7E7C6F8E2B5C8B4B6D8A5C2A3D2D1C1E1F1B3B2F2A4A6G1B1A1A2B8E8B7A8A7G8H5H6G2H1G7',
+    black: 33,
+    white: 31,
+    passes: 0,
+  },
+  {
+    name: 'Perfect play from the start (Takizawa, “Othello is Solved”, 2023)',
+    source: 'https://arxiv.org/abs/2310.19387',
+    transcript: 'F5D6C3D3C4F4F6F3E6E7D7C5B6D8C6C7D2B5A5A6A7G5E3B4C8G6G4C2E8D1F7E2G3H4F1E1F2G1B1F8G8B3H3B2H5B7A3A4A1A2C1H2H1G2B8A8G7H8H7H6',
+    black: 32,
+    white: 32,
+    passes: 0,
+  },
+];

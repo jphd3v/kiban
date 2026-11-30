@@ -1,0 +1,25 @@
+appId: ${APP_ID}
+---
+# Gomoku against the bot from the Games screen: a stone, the bot's answer, resigning, and the Games
+# screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- takeScreenshot: games
+- tapOn: { id: 'games-gomoku' }
+- tapOn: { id: 'gomoku-play-bot' }
+- tapOn: { id: 'gomoku-start' }
+- tapOn: { id: 'pt-H8' }
+- extendedWaitUntil:
+    visible: 'Tester, to play'
+    timeout: 10000
+- assertVisible: 'H8, black stone'
+- takeScreenshot: gomoku-bot
+- tapOn: { id: 'gomoku-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'gomoku-new-game' }
+- tapOn: { id: 'gomoku-games' }
+- assertVisible: { id: 'games-gomoku' }

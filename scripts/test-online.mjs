@@ -1,21 +1,39 @@
 #!/usr/bin/env node
 // Plays the online flows on the phone against API opponents that verify every event
-// exactly as a phone does. Each flow has its own opponent script. Each waits for the emulator to
-// answer first, and on CI a flow that failed plays once more with a new opponent and game: the
-// runner's emulator has gone offline for a moment just after the offline flows turned networking back on.
+// exactly as a phone does. Each flow has its own opponent script, and waits for the emulator to answer
+// first. Needs Kiban Local installed (`npm run build:local`). By default it plays Go's flows `e2e/06`–`09`
+// and one flow per other game in `e2e/gamebox/`, against a member of that game; `--go` plays only Go's,
+// `--others` only the other games'.
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync, spawn } from 'node:child_process';
 import { basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { GoApi } from '../src/net/api.ts';
-import { MatchSync } from '../src/net/match.ts';
+import { GoApi } from '../src/games/go/online/api.ts';
+import { APP_SCHEMA, GO_SCHEMA, gameSchema } from './lib/schema.mjs';
+import { GomokuApi } from '../src/games/gomoku/online/api.ts';
+import { pointFromName as gomokuPoint } from '../src/games/gomoku/rules/rules.ts';
+import { MillApi } from '../src/games/mill/online/api.ts';
+import { pointFromName as millPoint } from '../src/games/mill/rules/rules.ts';
+import { ChessApi } from '../src/games/chess/online/api.ts';
+import { squareFromName as chessSquare } from '../src/games/chess/rules/rules.ts';
+import { XiangqiApi } from '../src/games/xiangqi/online/api.ts';
+import { pointFromName as xiangqiPoint } from '../src/games/xiangqi/rules/rules.ts';
+import { CheckersApi } from '../src/games/checkers/online/api.ts';
+import { squareFromName as checkersSquare } from '../src/games/checkers/rules/rules.ts';
+import { ReversiApi } from '../src/games/reversi/online/api.ts';
+import { squareFromName as reversiSquare } from '../src/games/reversi/rules/rules.ts';
+import { MatchSync } from '../src/games/go/online/match.ts';
 import { pointFromName } from '../src/go/rules.ts';
 import { recordPass } from './lib/device-results.mjs';
 import { emailSession } from './lib/test-identity.ts';
 import { maestroBin, maestroEnv } from './lib/maestro.mjs';
 import { logTo } from './lib/quiet.mjs';
 
+const onlyGo = process.argv.includes('--go');
+const onlyOthers = process.argv.includes('--others');
+const APP_ID = 'io.github.jphd3v.kiban.local';
 const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8' }));
+execFileSync('node', ['scripts/db-local.mjs'], { stdio: 'inherit' });
 if (!['127.0.0.1', 'localhost'].includes(new URL(status.API_URL).hostname)) throw new Error('Online E2E requires the local stack');
 const clients = [];
 const client = (key) => {
@@ -24,6 +42,8 @@ const client = (key) => {
   return c;
 };
 const db = client(status.SECRET_KEY);
+const shared = db.schema(APP_SCHEMA);
+const gameDb = db.schema(GO_SCHEMA);
 const authAdmin = client(status.SECRET_KEY);
 // Mailpit, which catches the code the phone's sign-in emails (e2e/common/sign-in.yaml).
 const MAILPIT_URL = status.MAILPIT_URL ?? status.INBUCKET_URL ?? 'http://127.0.0.1:54324';
@@ -35,13 +55,13 @@ const peerName = () => `E2E opponent ${Date.now().toString(36).slice(-5)}${++opp
 async function opponentPhone() {
   const phone = client(status.PUBLISHABLE_KEY);
   await emailSession(authAdmin, phone);
-  const peer = new GoApi(phone);
+  const peer = new GoApi(phone, APP_SCHEMA, undefined, GO_SCHEMA);
   await peer.register(peerName(), 'local-family');
   return peer;
 }
 
 function runFlow(file, env) {
-  const args = ['test', '-e', 'APP_ID=io.github.jphd3v.shoutan.local', '-e', `MAILPIT_URL=${MAILPIT_URL}`];
+  const args = ['test', '-e', `APP_ID=${APP_ID}`, '-e', `MAILPIT_URL=${MAILPIT_URL}`];
   for (const [k, v] of Object.entries(env)) args.push('-e', `${k}=${v}`);
   args.push('--test-output-dir', 'e2e-output/online', file);
   const log = logTo(`e2e-output/online-${basename(file, '.yaml')}.log`);
@@ -100,7 +120,7 @@ async function act(sync, event) {
   if (!r.ok) throw new Error(`Opponent ${event.kind} refused: ${JSON.stringify(r.problem)}`);
 }
 
-/** 06: the phone creates a game, plays, passes, accepts and sends feedback from it. */
+/** 06: the phone creates a game, plays, passes, accepts and sends feedback from the Games screen. */
 async function createAndFinish() {
   const name = `Phone-${Date.now()}`;
   const report = `Online test ${Date.now()}`;
@@ -108,8 +128,10 @@ async function createAndFinish() {
   const until = waiter(STEP_SECONDS);
   const run = runFlow('e2e/06-online.yaml', { PLAYER_NAME: name, REPORT_MESSAGE: report, EMAIL: phoneEmail('06') });
   const opponent = async () => {
-    const player = await until(() => single(db.from('players').select('id').eq('name', name).maybeSingle()));
-    const game = await until(() => single(db.from('games').select('id').eq('created_by', player.id).eq('status', 'open').maybeSingle()));
+    const player = await until(() => single(shared.from('players').select('id').eq('name', name).maybeSingle()));
+    const game = await until(() =>
+      single(gameDb.from('games').select('id').eq('created_by', player.id).eq('status', 'open').maybeSingle()),
+    );
     await peer.joinGame(game.id);
     const sync = verifier(peer, game.id, (await peer.me()).id);
     for (const [count, event] of [
@@ -125,12 +147,13 @@ async function createAndFinish() {
       return v?.row.status === 'over' ? v : null;
     });
     if (end.row.head_hash !== end.state.head) throw new Error('Finished game does not match the verified chain');
-    const { avatar } = await single(db.from('players').select('avatar').eq('id', player.id).single());
-    if (avatar !== '🦊') throw new Error(`The family sees avatar ${avatar}, not the one picked at the welcome`);
+    const { avatar } = await single(shared.from('players').select('avatar').eq('id', player.id).single());
+    // The flows pick no animal: animals are reserved, so test phones would take each other's.
+    if (avatar !== null) throw new Error(`The family sees avatar ${avatar}, but the welcome picked none`);
     await until(async () => {
-      const data = await single(db.from('reports').select('player_name,details').eq('message', report).maybeSingle());
+      const data = await single(shared.from('reports').select('player_id').eq('message', report).maybeSingle());
       if (!data) return false;
-      if (data.player_name !== name || data.details.game_id !== game.id) throw new Error('Feedback lost its game context');
+      if (data.player_id !== player.id) throw new Error('Feedback did not come from the player');
       return true;
     });
   };
@@ -160,8 +183,8 @@ async function joinAndResign() {
   });
   const at = (n) => pointFromName(9, n);
   const opponent = async () => {
-    const seated = await until(() => single(db.from('games').select('white').eq('id', gameId).not('white', 'is', null).maybeSingle()));
-    const white = await single(db.from('players').select('name').eq('id', seated.white).single());
+    const seated = await until(() => single(gameDb.from('games').select('white').eq('id', gameId).not('white', 'is', null).maybeSingle()));
+    const white = await single(shared.from('players').select('name').eq('id', seated.white).single());
     if (white.name !== name) throw new Error(`White is ${white.name}, expected the renamed ${name}`);
     const sync = verifier(peer, gameId, me);
     for (const [count, event] of [
@@ -214,7 +237,7 @@ function present(peer) {
 
 /** The phone's player appears under its welcome name once it joined the family. */
 async function phonePlayer(until, name) {
-  return until(() => single(db.from('players').select('id').eq('name', name).maybeSingle()));
+  return until(() => single(shared.from('players').select('id').eq('name', name).maybeSingle()));
 }
 
 async function endsByResignation(peer, until, gameId) {
@@ -237,7 +260,7 @@ async function askAndPlay() {
   const opponent = async () => {
     const player = await phonePlayer(until, name);
     const game = await until(() =>
-      single(db.from('games').select('id,invited').eq('created_by', player.id).eq('status', 'open').maybeSingle()),
+      single(gameDb.from('games').select('id,invited').eq('created_by', player.id).eq('status', 'open').maybeSingle()),
     );
     if (game.invited !== peerId) throw new Error('The ask was not addressed to the opponent');
     await peer.joinGame(game.id);
@@ -260,8 +283,165 @@ async function askedToPlay() {
   const opponent = async () => {
     const player = await phonePlayer(until, name);
     const gameId = await peer.askToPlay(player.id, 9, 'black');
-    await until(() => single(db.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await until(() => single(gameDb.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
     await endsByResignation(peer, until, gameId);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    run.flow.kill();
+  }
+}
+
+/** Kiban: the phone asks a Gomoku member to play from the Family page; the member joins, answers the phone's first stone and resigns. */
+async function gomokuAsks() {
+  const name = `Gomoku-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new GomokuApi(phone, APP_SCHEMA, undefined, gameSchema('gomoku'));
+  await peer.register(peerName(), 'local-family');
+  const peerId = (await peer.me()).id;
+  const stop = present(peer);
+  const games = db.schema(gameSchema('gomoku'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-gomoku.yaml', { FIRST_NAME: name, PEER_ID: peerId, EMAIL: phoneEmail('gomoku') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const game = await until(() =>
+      single(games.from('games').select('id,invited,black').eq('created_by', player.id).eq('status', 'open').maybeSingle()),
+    );
+    if (game.invited !== peerId || game.black !== player.id)
+      throw new Error('The ask was not addressed to the member, or the phone is not Black');
+    await peer.joinGame(game.id);
+    await until(() => single(games.from('games').select('id').eq('id', game.id).eq('move_count', 1).maybeSingle()));
+    await peer.play(game.id, 2, gomokuPoint('H8'));
+    await peer.resign(game.id, 3);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    stop();
+    run.flow.kill();
+  }
+}
+
+/** Kiban: a Mill member asks the phone to play and places first; the phone joins, places, and the member resigns. */
+async function millAsked() {
+  const name = `Mill-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new MillApi(phone, APP_SCHEMA, undefined, gameSchema('mill'));
+  await peer.register(peerName(), 'local-family');
+  const games = db.schema(gameSchema('mill'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-mill.yaml', { FIRST_NAME: name, EMAIL: phoneEmail('mill') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const gameId = await peer.openGame('white', player.id);
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await peer.play(gameId, 1, { kind: 'place', to: millPoint('a7') });
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
+    await peer.resign(gameId, 3);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    run.flow.kill();
+  }
+}
+
+/** Kiban: a chess member asks the phone to play and moves first; the phone joins, answers, and the member resigns. */
+async function chessAsked() {
+  const name = `Chess-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new ChessApi(phone, APP_SCHEMA, undefined, gameSchema('chess'));
+  await peer.register(peerName(), 'local-family');
+  const games = db.schema(gameSchema('chess'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-chess.yaml', { FIRST_NAME: name, EMAIL: phoneEmail('chess') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const gameId = await peer.openGame('white', player.id);
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await peer.play(gameId, 1, { from: chessSquare('e2'), to: chessSquare('e4') });
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
+    await peer.resign(gameId, 3);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    run.flow.kill();
+  }
+}
+
+/** Kiban: a xiangqi member asks the phone to play and moves first; the phone joins, answers, and the member resigns. */
+async function xiangqiAsked() {
+  const name = `Xiangqi-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new XiangqiApi(phone, APP_SCHEMA, undefined, gameSchema('xiangqi'));
+  await peer.register(peerName(), 'local-family');
+  const games = db.schema(gameSchema('xiangqi'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-xiangqi.yaml', { FIRST_NAME: name, EMAIL: phoneEmail('xiangqi') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const gameId = await peer.openGame('red', player.id);
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await peer.play(gameId, 1, { from: xiangqiPoint('h2'), to: xiangqiPoint('e2') });
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
+    await peer.resign(gameId, 3);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    run.flow.kill();
+  }
+}
+
+/** Kiban: a checkers member asks the phone to play and moves first; the phone joins, answers, and the member resigns. */
+async function checkersAsked() {
+  const name = `Checkers-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new CheckersApi(phone, APP_SCHEMA, undefined, gameSchema('checkers'));
+  await peer.register(peerName(), 'local-family');
+  const games = db.schema(gameSchema('checkers'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-checkers.yaml', { FIRST_NAME: name, EMAIL: phoneEmail('checkers') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const gameId = await peer.openGame('black', player.id);
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await peer.play(gameId, 1, { path: [checkersSquare('11'), checkersSquare('15')] });
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
+    await peer.resign(gameId, 3);
+  };
+  try {
+    await Promise.all([run.finished, opponent()]);
+  } finally {
+    run.flow.kill();
+  }
+}
+
+/** Kiban: a Reversi member asks the phone to play and moves first; the phone joins, answers, and the member resigns. */
+async function reversiAsked() {
+  const name = `Reversi-${Date.now()}`;
+  const phone = client(status.PUBLISHABLE_KEY);
+  await emailSession(authAdmin, phone);
+  const peer = new ReversiApi(phone, APP_SCHEMA, undefined, gameSchema('reversi'));
+  await peer.register(peerName(), 'local-family');
+  const games = db.schema(gameSchema('reversi'));
+  const until = waiter(STEP_SECONDS);
+  const run = runFlow('e2e/gamebox/online-reversi.yaml', { FIRST_NAME: name, EMAIL: phoneEmail('reversi') });
+  const opponent = async () => {
+    const player = await phonePlayer(until, name);
+    const gameId = await peer.openGame('black', player.id);
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
+    await peer.play(gameId, 1, reversiSquare('f5'));
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
+    await peer.resign(gameId, 3);
   };
   try {
     await Promise.all([run.finished, opponent()]);
@@ -286,23 +466,38 @@ async function deviceReady() {
 
 async function scenario(play, done) {
   await deviceReady();
-  try {
-    await play();
-  } catch (e) {
-    if (!process.env.CI) throw e;
-    console.log(`Running again after: ${e.message}`);
-    await deviceReady();
-    await play();
-  }
+  await play();
   console.log(done);
 }
 
 try {
-  await scenario(createAndFinish, '06: the phone created a game, finished it with the API peer, and sent feedback with game context.');
-  await scenario(joinAndResign, '07: the phone joined a family game, captured, reopened it, marked, kept playing and resigned.');
-  await scenario(askAndPlay, '08: the phone saw the opponent online, asked them to play, and the game started when they joined.');
-  await scenario(askedToPlay, '09: the opponent asked the phone to play, and Join started the game.');
-  recordPass('online');
+  if (!onlyOthers) {
+    await scenario(createAndFinish, '06: the phone created a Go game, finished it with the API peer, and sent feedback.');
+    await scenario(joinAndResign, '07: the phone joined a family game, captured, reopened it, marked, kept playing and resigned.');
+    await scenario(askAndPlay, '08: the phone saw the opponent online, asked them to play, and the game started when they joined.');
+    await scenario(askedToPlay, '09: the opponent asked the phone to play, and Join started the game.');
+    recordPass('online');
+  }
+  if (!onlyGo) {
+    await scenario(
+      gomokuAsks,
+      'Kiban: the phone asked a member to play Gomoku from Family, opened it from the inbox, played, and saw them resign.',
+    );
+    await scenario(millAsked, 'Kiban: a member asked the phone to play Mill and placed first; it joined, placed, and saw them resign.');
+    await scenario(chessAsked, 'Kiban: a member asked the phone to play chess and moved first; it joined, answered, and saw them resign.');
+    await scenario(
+      xiangqiAsked,
+      'Kiban: a member asked the phone to play xiangqi and moved first; it joined, answered, and saw them resign.',
+    );
+    await scenario(
+      checkersAsked,
+      'Kiban: a member asked the phone to play checkers and moved first; it joined, answered, and saw them resign.',
+    );
+    await scenario(
+      reversiAsked,
+      'Kiban: a member asked the phone to play Reversi and moved first; it joined, answered, and saw them resign.',
+    );
+  }
 } finally {
   for (const c of clients) await c.realtime.disconnect();
 }

@@ -9,10 +9,6 @@ appId: ${APP_ID}
 - tapOn: { id: 'welcome-name' }
 - inputText: 'Jane Doe'
 - scrollUntilVisible:
-    element: { id: 'welcome-level-basics' }
-    direction: DOWN
-- tapOn: { id: 'welcome-level-basics' }
-- scrollUntilVisible:
     element: { id: 'welcome-avatar-5' }
     direction: DOWN
 - tapOn: { id: 'welcome-avatar-5' }
@@ -30,6 +26,7 @@ appId: ${APP_ID}
     element: { id: 'welcome-done' }
     direction: DOWN
 - tapOn: { id: 'welcome-done' }
+- runFlow: { file: common/open-go.yaml, env: { LEVEL: 'basics' } }
 - runFlow:
     file: common/tap-twice.yaml
     env: { NOW: 'off' }
@@ -37,18 +34,25 @@ appId: ${APP_ID}
     element: { id: 'hub-play-online' }
     direction: DOWN
 - tapOn: { id: 'hub-play-online' }
-- extendedWaitUntil:
-    visible: 'Playing as Jane Doe'
-    timeout: 20000
 - scrollUntilVisible:
-    element: { id: 'create-game' }
+    element: { id: 'online-open-anyone' }
     direction: DOWN
-    timeout: 60000
-- tapOn: { id: 'create-game' }
+    speed: 95
+    timeout: 120000
+- tapOn: { id: 'online-open-anyone' }
+- tapOn: { id: 'ask-send' }
+- tapOn: { id: 'ask-done' }
+# Android's back closes the scrolled Online page.
+- back
+- tapOn: { id: 'hub-games' }
+- extendedWaitUntil:
+    visible: { id: 'inbox-.*' }
+    timeout: 120000
+- tapOn: { id: 'inbox-.*' }
 - runFlow:
-    when: { visible: { id: 'hub-start' } }
+    when: { visible: { id: 'lobby-discard' } }
     commands:
-      - tapOn: { id: 'hub-start' }
+      - tapOn: { id: 'lobby-discard' }
 - extendedWaitUntil:
     visible: 'Jane Doe.*, to play'
     timeout: 120000

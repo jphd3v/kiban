@@ -1,0 +1,66 @@
+appId: ${APP_ID}
+---
+# The phone joins the family from the shared profile, asks a family member to play Gomoku from the
+# Online page, and opens the game from the Games screen's inbox once the member has joined; it places
+# first, the member answers and resigns.
+# scripts/test-online.mjs --app kiban plays the member.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: ${FIRST_NAME}
+- tapOn: { id: 'games-profile' }
+- runFlow: ../common/sign-in.yaml
+- scrollUntilVisible:
+    element: { id: 'hub-family-code' }
+    direction: DOWN
+- tapOn: { id: 'hub-family-code' }
+- inputText: 'local-family'
+# The keyboard covers the button; scrolling brings it above.
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
+- extendedWaitUntil:
+    notVisible: { id: 'hub-family-code' }
+    timeout: 20000
+- scrollUntilVisible:
+    element: { id: 'hub-profile-done' }
+    direction: DOWN
+- tapOn: { id: 'hub-profile-done' }
+# Nothing waits yet: the Games screen's one quiet line leads to the Online page.
+- extendedWaitUntil:
+    visible: { id: 'games-online' }
+    timeout: 20000
+- takeScreenshot: games-quiet
+- tapOn: { id: 'games-online' }
+- extendedWaitUntil:
+    visible: { id: 'online-ask-${PEER_ID}' }
+    timeout: 30000
+- takeScreenshot: online-page
+- tapOn: { id: 'online-ask-${PEER_ID}' }
+- tapOn: { id: 'ask-game-gomoku' }
+- takeScreenshot: online-ask
+- tapOn: { id: 'ask-send' }
+- extendedWaitUntil:
+    visible: { id: 'ask-done' }
+    timeout: 20000
+- takeScreenshot: online-asked
+- tapOn: { id: 'ask-done' }
+# The member joins; the game, on the phone's move, waits in the Games screen's inbox.
+- tapOn: { id: 'online-back' }
+- extendedWaitUntil:
+    visible: '.*Your move · .*'
+    timeout: 60000
+- takeScreenshot: games-inbox-turn
+- tapOn: '.*Your move · .*'
+- extendedWaitUntil:
+    visible: '${FIRST_NAME}, to play'
+    timeout: 30000
+- tapOn: { id: 'pt-J8' }
+- extendedWaitUntil:
+    visible: 'H8, white stone'
+    timeout: 30000
+- takeScreenshot: gomoku-online
+- extendedWaitUntil:
+    visible: '.* resigned'
+    timeout: 60000

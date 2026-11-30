@@ -1,6 +1,6 @@
 # Rules
 
-Shoutan plays the Chinese rules as the Chinese Weiqi Association wrote them in 2002, and only those. The original is in Chinese ([text](https://cwqa.qilue.com/rules/)). There are English translations by Guo Juan 5p, published by the [Singapore Weiqi Association](https://weiqi.org.sg/wp-content/uploads/2025/09/The-Chinese-Rules-of-Weiqi.pdf), and by [Robert Jasiek](https://home.snafu.de/jasiek/c2002.pdf). The article numbers below are the original's, and `src/go/__tests__/rules.test.ts` tests each rule, quoting its article in Chinese. The text covers even games on 19×19 only, so handicap follows the established Chinese custom and the smaller boards follow common practice.
+Go in Kiban plays the Chinese rules as the Chinese Weiqi Association wrote them in 2002, and only those. The original is in Chinese ([text](https://cwqa.qilue.com/rules/)). There are English translations by Guo Juan 5p, published by the [Singapore Weiqi Association](https://weiqi.org.sg/wp-content/uploads/2025/09/The-Chinese-Rules-of-Weiqi.pdf), and by [Robert Jasiek](https://home.snafu.de/jasiek/c2002.pdf). The article numbers below are the original's, and `src/go/__tests__/rules.test.ts` tests each rule, quoting its article in Chinese. The text covers even games on 19×19 only, so handicap follows the established Chinese custom and the smaller boards follow common practice.
 
 ## The board and komi
 

@@ -1,20 +1,22 @@
 #!/usr/bin/env node
-// Shows how the hosted Go deployment is doing, in plain words, without the Supabase dashboard.
-// Uses the Supabase token in ~/.config/shoutan/infra.env. Run it from the repository root:
+// Shows how the hosted app and its Go backend are doing, in plain words, without the Supabase dashboard.
+// Uses the Supabase token in ~/.config/kiban/infra.env. Run it from the repository root:
 //
 //   npm run status                 read-only: health, settings, schema, players, games, reports
 //   npm run status -- --restart    restart the Supabase project (takes a few minutes)
 //
 // Run it yourself, not from an agent: it uses your Supabase token.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { authChanges, hasOwnMail } from './lib/auth-config.mjs';
 import { INFRA_ENV } from './lib/config.mjs';
-import { HOSTED_SCHEMA } from './lib/schema.mjs';
+import { APP_SCHEMA, hostedSchemas, ledgerNamesFor } from './lib/schema.mjs';
 import { supabaseManagement } from './lib/supabase-management.mjs';
 
 const restart = process.argv.includes('--restart');
-const schema = HOSTED_SCHEMA;
+const schema = APP_SCHEMA;
+// Every game's schema that has migrations, beside the shared one.
+const gameSchemas = hostedSchemas().filter((s) => s !== schema);
 
 let problems = 0;
 const ok = (what) => console.log(`  ✓ ${what}`);
@@ -103,8 +105,10 @@ const existing = await attempt('schemas in the database', async () =>
 );
 if (postgrest) {
   info(`exposed schemas: ${exposed.join(', ')}`);
-  if (exposed.includes(schema)) ok(`${schema} is exposed`);
-  else bad(`${schema} is not exposed`, 'npm run infra');
+  for (const s of hostedSchemas()) {
+    if (exposed.includes(s)) ok(`${s} is exposed`);
+    else bad(`${s} is not exposed`, 'npm run infra');
+  }
   // A listed schema that does not exist stops the Data API from loading at all (PGRST002).
   const missing = existing ? exposed.filter((s) => !existing.includes(s)) : [];
   for (const s of missing)
@@ -113,32 +117,32 @@ if (postgrest) {
       s.startsWith('go') ? 'npm run infra removes Go’s leftovers' : 'create it, or remove it from the exposed schemas',
     );
 }
-const probe = await attempt('reach the Data API', async () => {
-  const keys = await sb.apiKeys(ref);
-  const key = keys.find((k) => k.type === 'publishable')?.api_key ?? keys.find((k) => k.name === 'anon')?.api_key;
-  const r = await fetch(`${url}/rest/v1/games?select=id&limit=1`, { headers: { apikey: key, 'Accept-Profile': schema } });
-  return { status: r.status, body: await r.text() };
-});
-if (probe) {
+for (const gameSchema of gameSchemas) {
+  const probe = await attempt(`reach the Data API for ${gameSchema}`, async () => {
+    const keys = await sb.apiKeys(ref);
+    const key = keys.find((k) => k.type === 'publishable')?.api_key ?? keys.find((k) => k.name === 'anon')?.api_key;
+    const r = await fetch(`${url}/rest/v1/games?select=id&limit=1`, { headers: { apikey: key, 'Accept-Profile': gameSchema } });
+    return { status: r.status, body: await r.text() };
+  });
+  if (!probe) continue;
   if (probe.status === 200 || probe.status === 401)
-    ok(`the app can reach ${schema}${probe.status === 401 ? ' (and it asks for sign-in, as it should)' : ''}`);
+    ok(`the Data API accepts ${gameSchema}${probe.status === 401 ? ' (and it asks for sign-in, as it should)' : ''}`);
   else {
     const code = /"code":"(\w+)"/.exec(probe.body)?.[1] ?? '';
     bad(
-      `the app gets HTTP ${probe.status} ${code}: ${probe.body.slice(0, 160)}`,
+      `the Data API gets HTTP ${probe.status} ${code} for ${gameSchema}: ${probe.body.slice(0, 160)}`,
       code === 'PGRST002' ? 'the Data API cannot read the database; fix the items above, then npm run status -- --restart' : undefined,
     );
   }
 }
 
-console.log(`\nGo data (schema ${schema})`);
+console.log(`\nApp data (schema ${schema})`);
 const installed = await attempt(
   'schema check',
-  async () => (await sb.query(ref, `select to_regclass('${schema}.games') is not null as yes`))[0].yes,
+  async () => (await sb.query(ref, `select to_regclass('${schema}.players') is not null as yes`))[0].yes,
 );
 if (installed === false) bad(`schema ${schema} is not installed`, 'npm run infra');
 if (installed) {
-  const local = existsSync('supabase/migrations') ? readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).length : 0;
   const counts = await attempt(
     'counts',
     async () =>
@@ -147,19 +151,23 @@ if (installed) {
           ref,
           `
     select (select count(*) from ${schema}.applied_migrations)::int as migrations,
+           ${gameSchemas.map((g, i) => `(select count(*) from ${g}.applied_migrations)::int as migrations_${i}`).join(',\n           ')},
            (select count(*) from ${schema}.players)::int as players,
-           (select count(*) from ${schema}.games)::int as games,
+           ${gameSchemas.map((g, i) => `(select count(*) from ${g}.games)::int as games_${i}`).join(',\n           ')},
            (select count(*) from ${schema}.reports)::int as reports,
            (select count(*) from auth.users where is_anonymous)::int as anonymous_users`,
         )
       )[0],
   );
   if (counts) {
-    if (counts.migrations >= local) ok(`all ${local} migrations applied`);
-    else bad(`${counts.migrations} of ${local} migrations applied`, 'npm run infra');
-    info(
-      `${counts.players} players, ${counts.games} games, ${counts.reports} reports, ${counts.anonymous_users} anonymous sign-ins in the project`,
-    );
+    [schema, ...gameSchemas].forEach((s, i) => {
+      const applied = i === 0 ? counts.migrations : counts[`migrations_${i - 1}`];
+      const expected = ledgerNamesFor(s).length;
+      if (applied >= expected) ok(`all ${expected} migrations applied in ${s}`);
+      else bad(`${applied} of ${expected} migrations applied in ${s}`, 'npm run infra');
+    });
+    const games = gameSchemas.map((g, i) => `${counts[`games_${i}`]} ${g.slice(schema.length + 1)} games`).join(', ');
+    info(`${counts.players} players, ${games}, ${counts.reports} reports, ${counts.anonymous_users} anonymous sign-ins in the project`);
   }
   const reports = await attempt('newest reports', () =>
     sb.query(

@@ -2,10 +2,11 @@ import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import pg from 'pg';
-import { GoApi } from '../../src/net/api';
+import { GoApi } from '../../src/games/go/online/api';
 import { emailSession } from '../../scripts/lib/test-identity';
 
-const schema = process.env.SUPABASE_SCHEMA ?? 'public';
+const schema = process.env.SUPABASE_SCHEMA ?? 'shoutan_app';
+const gameSchema = process.env.SUPABASE_GO_SCHEMA ?? 'shoutan_app_go';
 const client = (key = process.env.SUPABASE_PUBLISHABLE_KEY!) =>
   createClient(process.env.SUPABASE_URL!, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -16,11 +17,11 @@ describe('family authentication', () => {
     const admin = client(process.env.SUPABASE_SECRET_KEY);
     const first = client();
     const session = await emailSession(admin, first);
-    const a = new GoApi(first, schema);
+    const a = new GoApi(first, schema, undefined, gameSchema);
     await a.register(`Email ${session.user.id.slice(0, 8)}`, 'local-family');
     const second = client();
     await emailSession(admin, second, session.user.email!);
-    const b = new GoApi(second, schema);
+    const b = new GoApi(second, schema, undefined, gameSchema);
     assert.deepEqual(await b.account(), await a.account());
     assert.deepEqual(await b.me(), await a.me());
     await a.signOut();
@@ -38,7 +39,7 @@ describe('family authentication', () => {
   it('rejects an anonymous token even if its user already has a player row', async () => {
     const db = client();
     const session = await emailSession(client(process.env.SUPABASE_SECRET_KEY), db);
-    await new GoApi(db, schema).register(`Legacy ${session.user.id.slice(0, 8)}`, 'local-family');
+    await new GoApi(db, schema, undefined, gameSchema).register(`Legacy ${session.user.id.slice(0, 8)}`, 'local-family');
     const sql = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
     await sql.connect();
     try {

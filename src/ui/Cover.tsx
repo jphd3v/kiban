@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { versionLabel } from '../config';
+import { build, versionLabel } from '../config';
 import { IconButton } from './Buttons';
 import { LicencesSheet } from './LicencesSheet';
 import { t } from './i18n';
@@ -41,7 +41,10 @@ function placement(width: number, height: number) {
   };
 }
 
-/** The picture that opens the app and answers a tap on the copyright line, with the line itself along the bottom. */
+/**
+ * The picture that answers a tap on the copyright line, with the app's name on the wall and the line itself
+ * along the bottom. A tap anywhere closes it.
+ */
 export function Cover({ onClose, testID }: { onClose: () => void; testID: string }) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -71,9 +74,9 @@ export function Cover({ onClose, testID }: { onClose: () => void; testID: string
       </View>
       <View style={[styles.title, { top: titleY - TITLE_HEIGHT / 2 }]}>
         <Text style={styles.name} accessibilityRole="header">
-          Shoutan
+          {build.appName}
         </Text>
-        <Text style={styles.hanzi}>手談</Text>
+        <Text style={styles.hanzi}>{build.mark}</Text>
       </View>
       <View style={[styles.close, { top: insets.top + 12 }]}>
         <IconButton label={t('Close')} icon="close" testID={`${testID}-close`} size={44} onPress={onClose} />

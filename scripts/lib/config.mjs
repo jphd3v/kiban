@@ -1,11 +1,11 @@
-// The owner's settings live outside the repository, in ~/.config/shoutan/: infra.env (filled in by hand
+// The owner's settings live outside the repository, in ~/.config/kiban/: infra.env (filled in by hand
 // from infra/infra.env.example) and reports.env (written by npm run infra): GO_REPORTS_DATABASE_URL,
-// the restricted go_reports database login.
+// the restricted shoutan_app_reports database login.
 // Variables already in the environment win, which is how CI and the tests supply them.
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 
-export const CONFIG_DIR = `${homedir()}/.config/shoutan`;
+export const CONFIG_DIR = `${homedir()}/.config/kiban`;
 export const INFRA_ENV = process.env.GO_INFRA_ENV ?? `${CONFIG_DIR}/infra.env`;
 export const REPORTS_ENV = `${CONFIG_DIR}/reports.env`;
 

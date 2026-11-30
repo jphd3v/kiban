@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+---
+# Chess against the bot from the Games screen: a move by two taps, the bot's answer, resigning, and
+# the Games screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- tapOn: { id: 'games-chess' }
+- tapOn: { id: 'chess-play-bot' }
+- takeScreenshot: chess-choices
+- tapOn: { id: 'chess-level-2' }
+- tapOn: { id: 'chess-start' }
+- tapOn: { id: 'sq-e2' }
+- assertVisible: 'e4, empty, can move here'
+- tapOn: { id: 'sq-e4' }
+- extendedWaitUntil:
+    visible: 'Tester, to play.*'
+    timeout: 15000
+- assertVisible: 'e4, white pawn'
+- takeScreenshot: chess-bot
+- tapOn: { id: 'chess-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'chess-new-game' }
+- tapOn: { id: 'chess-games' }
+- assertVisible: { id: 'games-chess' }

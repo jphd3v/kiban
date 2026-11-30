@@ -16,9 +16,12 @@ interface Props {
   /** Queues the feedback and tries to send it; resolves true if it reached the server. */
   onSubmit: (kind: Kind, text: string) => Promise<boolean>;
   version: string;
+  /** What the feedback is about: the game on screen, sent along with it, or the app as a whole. */
+  about?: 'game' | 'app';
 }
 
-export function FeedbackSheet({ visible, onClose, onSubmit, version, allowed, onSignIn }: Props) {
+export function FeedbackSheet({ visible, onClose, onSubmit, version, allowed, onSignIn, about = 'game' }: Props) {
+  const app = about === 'app';
   const [kind, setKind] = useState<Kind>('bug');
   const [text, setText] = useState('');
   const [status, setStatus] = useState<Status>('editing');
@@ -67,13 +70,25 @@ export function FeedbackSheet({ visible, onClose, onSubmit, version, allowed, on
             onChangeText={setText}
             multiline
             maxLength={2000}
-            placeholder={kind === 'bug' ? t('What happened? What did you expect?') : t('What would make the game better?')}
+            placeholder={
+              kind === 'bug'
+                ? app
+                  ? t('What happened, and in which game? What did you expect?')
+                  : t('What happened? What did you expect?')
+                : app
+                  ? t('What would make the app better?')
+                  : t('What would make the game better?')
+            }
             placeholderTextColor={colors.textMuted}
             style={styles.input}
             testID="feedback-text"
             accessibilityLabel={t('Your message')}
           />
-          <Text style={styles.hint}>{t('The current game, board snapshot and app version ({version}) are sent along.', { version })}</Text>
+          <Text style={styles.hint}>
+            {app
+              ? t('The app version ({version}) is sent along.', { version })
+              : t('The current game, board snapshot and app version ({version}) are sent along.', { version })}
+          </Text>
           <Button
             label={status === 'sending' ? t('Sending…') : t('Send')}
             icon="send"

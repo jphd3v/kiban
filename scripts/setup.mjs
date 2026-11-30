@@ -33,6 +33,6 @@ run('npm', ['run', 'verify']);
 console.log(`
 ✓ Verified. Next:
   npm run build:local                       APK for the emulator, against the local stack
-  adb install -r dist/shoutan-local-*.apk
+  adb install -r dist/kiban-local-*.apk
   npm run test:offline && npm run test:online
-Hosting, signing and GitHub releases: npm run infra (docs/releasing.md).`);
+Hosting, signing and Google Play releases: npm run infra (docs/releasing.md).`);

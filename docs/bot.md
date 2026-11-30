@@ -14,9 +14,9 @@ On phones with 6 GB of memory or more, the setup offers Human-like (the default)
 
 Levels 1 to 3 imitate 25 to 22 kyu players. They were matched in desktop games to KataGo levels 1 to 3 and share their ratings. Levels 4 to 7 imitate 10 kyu, 5 kyu, 1 kyu and 5 dan, and are rated by that rank until they are measured. The human-style network adds 54 MB to the app and takes a few times longer per move.
 
-## Passing, resigning and dead stones
+## Passing and dead stones
 
-The small network decides when to pass and resign, and which stones are dead, whichever network chooses the moves. After you pass, the bot passes back if it wins the count with the stones the network sees as dead taken off. It passes first only when nothing is left to play for. It resigns only late in a game it is losing by more than an eighth of the board.
+The small network decides when to pass, and which stones are dead, whichever network chooses the moves. After you pass, the bot passes back if it wins the count with the stones the network sees as dead taken off. It passes first only when nothing is left to play for. The bot never resigns: late in a game it is losing by more than an eighth of the board it passes instead, so you can pass too and see the count.
 
 Where the network can't run (on iOS, or in Expo Go), the menu offers no bot and says so.
 

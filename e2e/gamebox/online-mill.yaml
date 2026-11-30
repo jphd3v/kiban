@@ -1,0 +1,78 @@
+appId: ${APP_ID}
+---
+# The phone joins the family from the shared profile, a family member asks it to play Nine Men's
+# Morris and places first; the phone accepts from Mill's Play online, which opens the Online page, and
+# places until the member resigns; Stats then shows the won game and the family's tab, which leads to Family.
+# scripts/test-online.mjs --app kiban plays the member.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: ${FIRST_NAME}
+- tapOn: { id: 'games-profile' }
+- runFlow: ../common/sign-in.yaml
+- scrollUntilVisible:
+    element: { id: 'hub-family-code' }
+    direction: DOWN
+- tapOn: { id: 'hub-family-code' }
+- inputText: 'local-family'
+# The keyboard covers the button; scrolling brings it above.
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
+- extendedWaitUntil:
+    notVisible: { id: 'hub-family-code' }
+    timeout: 20000
+- scrollUntilVisible:
+    element: { id: 'hub-profile-done' }
+    direction: DOWN
+- tapOn: { id: 'hub-profile-done' }
+- tapOn: { id: 'games-mill' }
+# Play online opens the Online page at Mill, where the invitation waits with Join.
+- tapOn: { id: 'mill-play-online' }
+- extendedWaitUntil:
+    visible: 'Wants to play with you'
+    timeout: 60000
+- takeScreenshot: mill-family
+- tapOn: 'Join'
+- extendedWaitUntil:
+    visible: '${FIRST_NAME}, to play.*'
+    timeout: 30000
+- assertVisible: 'a7, white piece'
+- tapOn: { id: 'pt-g1' }
+- extendedWaitUntil:
+    visible: 'g1, black piece'
+    timeout: 30000
+- takeScreenshot: mill-online
+- extendedWaitUntil:
+    visible: '.* resigned'
+    timeout: 60000
+# Stats reads the won game from the server: the opponent by name, then the family's tab.
+- tapOn: { id: 'mill-games' }
+- tapOn: { id: 'games-profile' }
+- scrollUntilVisible:
+    element: { id: 'hub-stats' }
+- tapOn: { id: 'hub-stats' }
+- tapOn: { id: 'stats-game-mill' }
+- extendedWaitUntil:
+    visible: 'You 1 · .*'
+    timeout: 20000
+- takeScreenshot: mill-stats-online
+- tapOn: { id: 'stats-tab-family' }
+- extendedWaitUntil:
+    visible: { id: 'family-unranked' }
+    timeout: 20000
+- takeScreenshot: mill-stats-family
+# All games leaves the people to the Online page, whose cards tell more about each.
+- tapOn: { id: 'stats-game-all' }
+- takeScreenshot: stats-family-all
+- tapOn: { id: 'family-stats-people' }
+- extendedWaitUntil:
+    visible: 'More about .*'
+    timeout: 20000
+- tapOn: 'More about .*'
+- extendedWaitUntil:
+    visible: 'Plays most'
+    timeout: 20000
+- takeScreenshot: online-more
+- tapOn: { id: 'online-back' }

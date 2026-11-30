@@ -1,33 +1,50 @@
 #!/usr/bin/env node
 // Creates or repairs the whole hosted deployment from one file outside the repository:
-// ~/.config/shoutan/infra.env (template: infra/infra.env.example). Run it from the repository root:
+// ~/.config/kiban/infra.env (template: infra/infra.env.example). Run it from the repository root:
 //
 //   npm run infra -- --plan     show what would change, change nothing
 //   npm run infra               create what is missing, repair what drifted
+//   npm run infra -- --split    also split the released app's `go` schema, after a backup
 //
 // Safe to run any number of times. After deleting the Supabase project or the GitHub
 // repository, run it again to recreate them (data is not recreated: a new project starts
 // empty). Run it yourself, not from an agent: it uses your Supabase token and your gh login.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { PUSH_FUNCTION, pushFiles, pushSource } from './lib/push.mjs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { authChanges, hasOwnMail } from './lib/auth-config.mjs';
 import { INFRA_ENV, REPORTS_ENV } from './lib/config.mjs';
-import { HOSTED_SCHEMA, schemaSql } from './lib/schema.mjs';
+import {
+  APP_SCHEMA,
+  GAME_IDS,
+  GO_SCHEMA,
+  LEGACY_SCHEMA,
+  gameSchema,
+  hostedSchemas,
+  ledgerNamesFor,
+  migrationNamesFor,
+  schemaSql,
+  splitSql,
+} from './lib/schema.mjs';
 import { supabaseManagement } from './lib/supabase-management.mjs';
 
+// The shared schema and every hosted game with online play; a game without migrations gets no schema.
+const HOSTED = hostedSchemas();
 const POLL_MS = Number(process.env.GO_INFRA_POLL_MS ?? 10_000);
 const plan = process.argv.includes('--plan');
+const splitting = process.argv.includes('--split');
 const LABELS = {
   'from-app': ['C5DEF5', 'Sent from the app'],
   bug: ['D73A4A', 'Something is wrong'],
   crash: ['B60205', 'Error or crash reported automatically'],
   idea: ['A2EEEF', 'A suggestion'],
   family: ['FBCA04', 'From the family app (Go)'],
-  dev: ['EDEDED', 'From Shoutan Dev'],
+  dev: ['EDEDED', 'From Kiban Dev'],
   'size:S': ['C2E0C6', 'Small: an hour or two'],
   'size:M': ['FEF2C0', 'Medium: about a day'],
   'size:L': ['F9D0C4', 'Large: several days, or needs splitting'],
@@ -35,14 +52,21 @@ const LABELS = {
   'priority:medium': ['FBCA04', 'Normal priority (an issue without a priority counts as this)'],
   'priority:low': ['C5DEF5', 'Nice to have, after the rest'],
 };
+// The apps a google-services.json must cover; each app's Local build may be added too, for the emulator, and
+// apps no longer released may stay.
+const PUSH_PACKAGES = ['io.github.jphd3v.kiban', 'io.github.jphd3v.kiban.dev'];
+// Go's own push function and its secrets, which shoutan-push replaced; removed once nothing calls them.
+const RETIRED_FUNCTIONS = ['go-push'];
+const RETIRED_SECRETS = ['GO_FCM_KEY', 'GO_PUSH_SECRET', 'GO_SHARED_SCHEMA', 'GO_GAME_SCHEMA'];
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 const REQUIRED = [
   'SUPABASE_ACCESS_TOKEN',
   'GO_FAMILY_CODE',
   'GO_REPORTS_DB_PASSWORD',
   'GITHUB_REPO',
-  'GO_KEYSTORE_FILE',
-  'GO_KEYSTORE_PASSWORD',
-  'GO_KEY_ALIAS',
+  'KIBAN_KEYSTORE_FILE',
+  'KIBAN_KEYSTORE_PASSWORD',
+  'KIBAN_KEY_ALIAS',
 ];
 
 let changes = 0;
@@ -79,22 +103,20 @@ if (!/^[A-Za-z0-9_-]{16,}$/.test(env.GO_REPORTS_DB_PASSWORD)) problems.push('GO_
 // The database can't count wrong guesses (a refused code rolls back with its call), so the code's length is the defence.
 if (env.GO_FAMILY_CODE.length < 12) problems.push('GO_FAMILY_CODE needs 12+ characters: anyone with the app can try codes');
 const expandHome = (path) => path.replace(/^~(?=\/)/, homedir());
-const keystore = expandHome(env.GO_KEYSTORE_FILE);
-if (!existsSync(keystore)) {
-  problems.push(
-    `the signing key ${keystore} is missing. Restore it from your backup; only for a first setup create one with:\n` +
-      `    keytool -genkeypair -v -storetype PKCS12 -keystore ${keystore} -alias ${env.GO_KEY_ALIAS} -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Shoutan"`,
-  );
-} else if (
-  spawnSync('keytool', ['-list', '-keystore', keystore, '-storepass', env.GO_KEYSTORE_PASSWORD, '-alias', env.GO_KEY_ALIAS]).status !== 0
-) {
-  problems.push(`the signing key ${keystore} does not open with GO_KEYSTORE_PASSWORD and alias ${env.GO_KEY_ALIAS}`);
-}
-// Optional: the Google Play service account's JSON key, and whether releases upload to internal testing.
+const checkKeystore = (keystore, password, alias, prefix, name) => {
+  if (!existsSync(keystore)) {
+    problems.push(
+      `the signing key ${keystore} is missing. Restore it from your backup; only for a first setup create one with:\n` +
+        `    keytool -genkeypair -v -storetype PKCS12 -keystore ${keystore} -alias ${alias} -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=${name}"`,
+    );
+  } else if (spawnSync('keytool', ['-list', '-keystore', keystore, '-storepass', password, '-alias', alias]).status !== 0) {
+    problems.push(`the signing key ${keystore} does not open with ${prefix}_KEYSTORE_PASSWORD and alias ${alias}`);
+  }
+};
+const keystore = expandHome(env.KIBAN_KEYSTORE_FILE);
+checkKeystore(keystore, env.KIBAN_KEYSTORE_PASSWORD, env.KIBAN_KEY_ALIAS, 'KIBAN', 'Kiban');
+// Optional: the Google Play service account's JSON key, which `npm run release:play` uploads with.
 const playKey = env.GO_PLAY_SERVICE_ACCOUNT_FILE ? expandHome(env.GO_PLAY_SERVICE_ACCOUNT_FILE) : undefined;
-const playUpload = env.GO_PLAY_INTERNAL_UPLOAD || 'off';
-if (!['on', 'off'].includes(playUpload)) problems.push('GO_PLAY_INTERNAL_UPLOAD must be on or off');
-if (playUpload === 'on' && !playKey) problems.push('GO_PLAY_INTERNAL_UPLOAD=on needs GO_PLAY_SERVICE_ACCOUNT_FILE');
 if (playKey) {
   let key;
   try {
@@ -105,10 +127,39 @@ if (playKey) {
   if (key && !(key.type === 'service_account' && key.client_email && key.private_key))
     problems.push(`the Google Play key ${playKey} is not a service account's JSON key`);
 }
+// Optional: push notifications. The Firebase service account's JSON key, which shoutan-push sends with,
+// and the Firebase project's google-services.json, which the app is built with.
+const fcmKeyFile = env.GO_FCM_KEY_FILE ? expandHome(env.GO_FCM_KEY_FILE) : undefined;
+const googleServicesFile = env.GO_GOOGLE_SERVICES_FILE ? expandHome(env.GO_GOOGLE_SERVICES_FILE) : undefined;
+let fcmKey;
+if (fcmKeyFile) {
+  try {
+    fcmKey = readFileSync(fcmKeyFile, 'utf8');
+    const key = JSON.parse(fcmKey);
+    if (!(key.type === 'service_account' && key.project_id && key.client_email && key.private_key && key.token_uri))
+      problems.push(`the Firebase key ${fcmKeyFile} is not a service account's JSON key`);
+  } catch {
+    problems.push(`the Firebase key ${fcmKeyFile} is missing or not JSON`);
+  }
+}
+if (googleServicesFile) {
+  let services;
+  try {
+    services = JSON.parse(readFileSync(googleServicesFile, 'utf8'));
+  } catch {
+    problems.push(`${googleServicesFile} is missing or not JSON`);
+  }
+  const packages = (services?.client ?? []).map((c) => c.client_info?.android_client_info?.package_name);
+  const absent = PUSH_PACKAGES.filter((p) => !packages.includes(p));
+  if (services && absent.length)
+    problems.push(`${googleServicesFile} has no Android app ${absent.join(' or ')}: add it in the Firebase console`);
+  const keyProject = fcmKey && problems.length === 0 ? JSON.parse(fcmKey).project_id : undefined;
+  if (services && keyProject && services.project_info?.project_id !== keyProject)
+    problems.push(`${googleServicesFile} and the Firebase key belong to different Firebase projects`);
+}
 if (problems.length) stop(problems);
 
 const repo = env.GITHUB_REPO;
-const migrations = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).length;
 console.log(plan ? 'Plan: nothing will be changed.\n' : '');
 
 // ── Supabase ──────────────────────────────────────────────────────────────────
@@ -192,36 +243,72 @@ if (project) {
     console.log('  ! no mail server of its own: sign-in codes reach only the project team');
   }
 
-  // Both apps use this schema, so every migration must keep the older stable app working.
-  const schema = HOSTED_SCHEMA;
+  const [splitState] = await sb.query(
+    ref,
+    `select to_regclass('${APP_SCHEMA}.applied_migrations') is not null as shared,
+            to_regclass('${GO_SCHEMA}.applied_migrations') is not null as game,
+            to_regnamespace('${LEGACY_SCHEMA}') is not null as legacy`,
+  );
+  let split = splitState.shared && splitState.game;
   let schemaReady = true;
-  // Postgres resolves table names before running a query, so check existence separately.
-  const [exists] = await sb.query(ref, `select to_regclass('${schema}.applied_migrations') is not null as installed`);
-  const applied = exists.installed ? Number((await sb.query(ref, `select count(*)::int as n from ${schema}.applied_migrations`))[0].n) : 0;
-  const pending = migrations - applied;
-  if (pending <= 0) ok(`${schema} has all ${migrations} migrations`);
-  else {
-    change(`install ${pending} migration(s) into ${schema}`);
-    if (plan) schemaReady = false;
-    else await sb.query(ref, schemaSql(schema));
+
+  // The Data API's schemas. An exposed schema that does not exist stops it for every app in the
+  // project (PGRST002), so the legacy schema goes before the split drops it, and the hosted ones
+  // come once they exist. Only the exact legacy schema is ours to remove.
+  const exposeSchemas = async (hosted) => {
+    const exposed = (await sb.postgrestConfig(ref)).db_schema.split(',').map((s) => s.trim());
+    const stale = exposed.filter((s) => s === LEGACY_SCHEMA);
+    if (stale.length) change(`stop exposing ${stale.join(', ')} (they are no longer used by the app)`);
+    const unexposed = hosted ? HOSTED.filter((s) => !exposed.includes(s)) : [];
+    const wanted = [...exposed.filter((s) => !stale.includes(s)), ...unexposed];
+    if (hosted && !unexposed.length) ok(`${HOSTED.join(', ')} exposed to the app`);
+    else if (unexposed.length) change(`expose ${unexposed.join(', ')} to the app`);
+    if (!plan && wanted.join(',') !== exposed.join(',')) await sb.updatePostgrestConfig(ref, { db_schema: wanted.join(',') });
+  };
+
+  if (!split) {
+    // The split ends the released app's access to its data, and only a backup undoes it.
+    if (splitState.legacy && !splitting) {
+      const why = `${LEGACY_SCHEMA} holds the released app's data: take a backup and rehearse the restore (docs/releasing.md, "The cutover"), then run npm run infra -- --split`;
+      if (!plan) stop([why]);
+      change(`split ${LEGACY_SCHEMA} into ${APP_SCHEMA} and ${GO_SCHEMA}, once ${why}`);
+      schemaReady = false;
+    } else {
+      if (!plan) await exposeSchemas(false);
+      change(`split ${LEGACY_SCHEMA} into ${APP_SCHEMA} and ${GO_SCHEMA}`);
+      if (plan) schemaReady = false;
+      else {
+        await sb.query(ref, splitSql(LEGACY_SCHEMA));
+        split = true;
+      }
+    }
   }
 
-  const exposed = (await sb.postgrestConfig(ref)).db_schema.split(',').map((s) => s.trim());
-  // An exposed schema that does not exist stops the Data API for every app in the project
-  // (PGRST002). Only Go's own leftovers are removed; other apps' entries are not Go's to touch.
-  const present = new Set((await sb.query(ref, `select nspname as name from pg_namespace where nspname like 'go%'`)).map((r) => r.name));
-  const stale = exposed.filter((s) => /^go(_[a-z_]+)?$/.test(s) && s !== schema && !present.has(s));
-  if (stale.length) change(`stop exposing ${stale.join(', ')} (they no longer exist and break the Data API)`);
-  const wanted = [...exposed.filter((s) => !stale.includes(s)), ...(exposed.includes(schema) ? [] : [schema])];
-  if (exposed.includes(schema)) ok(`${schema} exposed to the app`);
-  else change(`expose ${schema} to the app`);
-  if (!plan && wanted.join(',') !== exposed.join(',')) await sb.updatePostgrestConfig(ref, { db_schema: wanted.join(',') });
+  if (!split) change(`install the later migrations into ${HOSTED.join(', ')}`);
+  else {
+    for (const targetSchema of HOSTED) {
+      const [exists] = await sb.query(ref, `select to_regclass('${targetSchema}.applied_migrations') is not null as installed`);
+      const applied = new Set(
+        exists.installed ? (await sb.query(ref, `select name from ${targetSchema}.applied_migrations`)).map((r) => r.name) : [],
+      );
+      const expected = migrationNamesFor(targetSchema);
+      const pending = expected.filter((name) => !applied.has(name));
+      if (!pending.length) ok(`${targetSchema} has all ${expected.length} migrations`);
+      else {
+        change(`install ${pending.length} migration(s) into ${targetSchema}`);
+        if (plan) schemaReady = false;
+        else await sb.query(ref, schemaSql(targetSchema));
+      }
+    }
+  }
+
+  await exposeSchemas(split);
 
   if (!schemaReady) change('set the family code after installing the schema');
   else {
     const [row] = await sb.query(
       ref,
-      `select (select value from ${schema}.settings where key = 'family_code') = ${sqlText(env.GO_FAMILY_CODE)} as same`,
+      `select (select value from ${APP_SCHEMA}.settings where key = 'family_code') = ${sqlText(env.GO_FAMILY_CODE)} as same`,
     );
     if (row?.same) ok('family code');
     else {
@@ -229,7 +316,7 @@ if (project) {
       if (!plan) {
         await sb.query(
           ref,
-          `insert into ${schema}.settings (key, value) values ('family_code', ${sqlText(env.GO_FAMILY_CODE)})
+          `insert into ${APP_SCHEMA}.settings (key, value) values ('family_code', ${sqlText(env.GO_FAMILY_CODE)})
            on conflict (key) do update set value = excluded.value`,
         );
       }
@@ -245,17 +332,110 @@ if (project) {
   if (!pooler) stop(['no connection pooler reported for the project']);
   // Session mode lives on port 5432 of the pooler host; the reports login needs real transactions.
   const port = pooler.pool_mode === 'session' ? pooler.db_port : 5432;
-  const user = pooler.db_user.includes('.') ? `go_reports.${pooler.db_user.split('.').slice(1).join('.')}` : 'go_reports';
+  const reportsRole = `${APP_SCHEMA}_reports`;
+  const user = pooler.db_user.includes('.') ? `${reportsRole}.${pooler.db_user.split('.').slice(1).join('.')}` : reportsRole;
   reportsUrl = `postgresql://${user}:${env.GO_REPORTS_DB_PASSWORD}@${pooler.db_host}:${port}/postgres`;
 
   const works = await reportsLoginWorks(reportsUrl);
   if (works) ok('reports login connects and reads the migration ledger');
   else {
-    change('set the go_reports login password');
+    change(`set the ${reportsRole} login password`);
     if (!plan) {
-      await sb.query(ref, `alter role go_reports password ${sqlText(env.GO_REPORTS_DB_PASSWORD)}`);
+      await sb.query(ref, `alter role ${reportsRole} password ${sqlText(env.GO_REPORTS_DB_PASSWORD)}`);
       if (!(await reportsLoginWorks(reportsUrl))) stop([`the reports login still cannot connect through ${pooler.db_host}:${port}`]);
     }
+  }
+
+  if (fcmKey) {
+    if (schemaReady) await setUpPush(ref, APP_SCHEMA).catch(pushTokenTooNarrow);
+    else change('set up push notifications after installing the schema');
+  } else if (schemaReady) {
+    const [push] = await sb.query(ref, `select value from ${APP_SCHEMA}.settings where key = 'push_url'`);
+    const retired = RETIRED_FUNCTIONS.find((slug) => push?.value?.endsWith(`/functions/v1/${slug}`));
+    if (retired)
+      stop([
+        `the database still calls ${retired}, which can't send for the split schemas: set GO_FCM_KEY_FILE so ${PUSH_FUNCTION} replaces it`,
+      ]);
+  }
+}
+
+/** A scoped token may not manage Edge Functions; the trigger stays off until it can, since push_url is written last. */
+function pushTokenTooNarrow(e) {
+  if (!/: 403 /.test(e.message)) throw e;
+  const missing = e.message
+    .match(/"missing_permissions":\[([^\]]*)\]/)?.[1]
+    .replaceAll('"', '')
+    .replaceAll(',', ', ');
+  stop([
+    `the Supabase token may not manage Edge Functions and their secrets${missing ? ` (it lacks ${missing})` : ''}. ` +
+      'Give it Edge Functions and Secrets, read and write, and run this again. Until then no move sends a notification.',
+  ]);
+}
+
+/**
+ * Push notifications: pg_net, which the database's `notify_player` calls shoutan-push with; the function
+ * itself, redeployed when its source changes; its environment values; the function's address and secret in
+ * the shared settings, which switch the games' triggers on; and then the removal of what it replaced.
+ */
+async function setUpPush(ref, sharedSchema) {
+  const [net] = await sb.query(ref, `select exists (select 1 from pg_extension where extname = 'pg_net') as installed`);
+  if (net.installed) ok('pg_net');
+  else {
+    change(`turn on pg_net, which ${PUSH_FUNCTION} is called with (an extension for the whole project)`);
+    if (!plan) await sb.query(ref, 'create extension if not exists pg_net');
+  }
+
+  const rows = await sb.query(ref, `select key, value from ${sharedSchema}.settings where key like 'push\\_%'`);
+  const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const secret = settings.push_secret ?? randomBytes(32).toString('hex');
+
+  // Before the deploy, so the new source never runs without its environment values.
+  const have = new Map((await sb.secrets(ref)).map((s) => [s.name, s.value]));
+  const want = { SHOUTAN_FCM_KEY: fcmKey, SHOUTAN_PUSH_SECRET: secret, SHOUTAN_SCHEMA: sharedSchema };
+  const stale = Object.keys(want).filter((name) => have.get(name) !== sha256(want[name]));
+  if (!stale.length) ok(`${PUSH_FUNCTION}'s secrets`);
+  else {
+    change(`set ${stale.join(', ')} for ${PUSH_FUNCTION}`);
+    if (!plan)
+      await sb.setSecrets(
+        ref,
+        stale.map((name) => ({ name, value: want[name] })),
+      );
+  }
+
+  const files = pushFiles();
+  const source = pushSource();
+  const deployed = await sb.edgeFunction(ref, PUSH_FUNCTION);
+  if (deployed && settings.push_source === source) ok(`${PUSH_FUNCTION} is deployed`);
+  else {
+    change(`${deployed ? 'update' : 'deploy'} the Edge Function ${PUSH_FUNCTION}`);
+    // The database calls it with its own secret, not a user's token.
+    if (!plan) await sb.deployFunction(ref, PUSH_FUNCTION, files, { entrypoint_path: 'index.ts', verify_jwt: false });
+  }
+
+  const wanted = { push_url: `${supabaseUrl}/functions/v1/${PUSH_FUNCTION}`, push_secret: secret, push_source: source };
+  const differ = Object.keys(wanted).filter((k) => settings[k] !== wanted[k]);
+  if (!differ.length) ok(`the database calls ${PUSH_FUNCTION} after each move`);
+  else {
+    change(`have the database call ${PUSH_FUNCTION} after each move`);
+    if (!plan) {
+      const values = differ.map((k) => `(${sqlText(k)}, ${sqlText(wanted[k])})`).join(', ');
+      await sb.query(
+        ref,
+        `insert into ${sharedSchema}.settings (key, value) values ${values} on conflict (key) do update set value = excluded.value`,
+      );
+    }
+  }
+
+  for (const slug of RETIRED_FUNCTIONS) {
+    if (!(await sb.edgeFunction(ref, slug))) continue;
+    change(`remove the Edge Function ${slug}, which ${PUSH_FUNCTION} replaced`);
+    if (!plan) await sb.deleteFunction(ref, slug);
+  }
+  const retired = RETIRED_SECRETS.filter((name) => have.has(name));
+  if (retired.length) {
+    change(`remove the secrets ${retired.join(', ')}, which only ${RETIRED_FUNCTIONS.join(', ')} used`);
+    if (!plan) await sb.deleteSecrets(ref, retired);
   }
 }
 
@@ -263,8 +443,11 @@ async function reportsLoginWorks(url) {
   const db = new pg.Client({ connectionString: url });
   try {
     await db.connect();
-    const { rows } = await db.query(`select count(*)::int as n from ${HOSTED_SCHEMA}.applied_migrations`);
-    return rows[0].n === migrations;
+    for (const schema of HOSTED) {
+      const applied = new Set((await db.query(`select name from ${schema}.applied_migrations`)).rows.map((r) => r.name));
+      if (!ledgerNamesFor(schema).every((name) => applied.has(name))) return false;
+    }
+    return true;
   } catch {
     return false;
   } finally {
@@ -278,19 +461,28 @@ const envFile = (values) =>
   Object.entries(values)
     .map(([k, v]) => `${k}=${v}\n`)
     .join('');
+const hosted = {
+  SUPABASE_URL: supabaseUrl,
+  SUPABASE_PUBLISHABLE_KEY: publishableKey,
+  SUPABASE_SCHEMA: APP_SCHEMA,
+  ...Object.fromEntries(
+    GAME_IDS.filter((id) => HOSTED.includes(gameSchema(id))).map((id) => [`SUPABASE_${id.toUpperCase()}_SCHEMA`, gameSchema(id)]),
+  ),
+  ...(googleServicesFile && { GO_GOOGLE_SERVICES_FILE: googleServicesFile }),
+};
 const files = [
-  ['.env.dev.local', { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_SCHEMA: HOSTED_SCHEMA }],
-  ['.env.prod.local', { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_SCHEMA: HOSTED_SCHEMA }],
+  ['.env.dev.local', hosted],
+  ['.env.prod.local', hosted],
   [
-    '.env.signing.local',
+    '.env.signing.kiban.local',
     {
       GO_KEYSTORE_FILE: keystore,
-      GO_KEYSTORE_PASSWORD: env.GO_KEYSTORE_PASSWORD,
-      GO_KEY_ALIAS: env.GO_KEY_ALIAS,
-      GO_KEY_PASSWORD: env.GO_KEY_PASSWORD || env.GO_KEYSTORE_PASSWORD,
+      GO_KEYSTORE_PASSWORD: env.KIBAN_KEYSTORE_PASSWORD,
+      GO_KEY_ALIAS: env.KIBAN_KEY_ALIAS,
+      GO_KEY_PASSWORD: env.KIBAN_KEY_PASSWORD || env.KIBAN_KEYSTORE_PASSWORD,
     },
   ],
-  [REPORTS_ENV, { GO_REPORTS_DATABASE_URL: reportsUrl, GO_SCHEMAS: HOSTED_SCHEMA }],
+  [REPORTS_ENV, { GO_REPORTS_DATABASE_URL: reportsUrl, GO_SCHEMAS: APP_SCHEMA }],
 ];
 for (const [path, values] of files) {
   if (Object.values(values).some((v) => v === undefined)) {
@@ -353,16 +545,8 @@ if (info) {
     if (!plan) gh(['label', 'create', name, '--repo', repo, '--color', LABELS[name][0], '--description', LABELS[name][1], '--force']);
   }
 
-  const secrets = {
-    SUPABASE_URL: supabaseUrl,
-    SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    GO_REPORTS_DATABASE_URL: reportsUrl,
-    GO_KEYSTORE_BASE64: readFileSync(keystore).toString('base64'),
-    GO_KEYSTORE_PASSWORD: env.GO_KEYSTORE_PASSWORD,
-    GO_KEY_ALIAS: env.GO_KEY_ALIAS,
-    GO_KEY_PASSWORD: env.GO_KEY_PASSWORD || env.GO_KEYSTORE_PASSWORD,
-    ...(playKey && { PLAY_SERVICE_ACCOUNT_JSON: readFileSync(playKey, 'utf8') }),
-  };
+  // Only the report sync runs in Actions; releases are built and signed on the owner's computer.
+  const secrets = { GO_REPORTS_DATABASE_URL: reportsUrl };
   // GitHub never shows secret values back, so they are rewritten on every run (not counted as a change).
   if (Object.values(secrets).some((v) => v === undefined)) change('set the Actions secrets once the project exists');
   else if (plan) console.log(`  ↻ would rewrite ${Object.keys(secrets).length} Actions secrets`);
@@ -373,18 +557,6 @@ if (info) {
     }
     console.log(`  ↻ rewrote ${Object.keys(secrets).length} Actions secrets`);
   }
-
-  // Release Shoutan uploads to Google Play's internal testing track only while this is true.
-  const wantUpload = String(playUpload === 'on');
-  const upload = gh(['variable', 'get', 'PLAY_INTERNAL_UPLOAD', '--repo', repo]);
-  if (upload.status === 0 && upload.stdout.trim() === wantUpload) ok(`Google Play internal testing uploads ${playUpload}`);
-  else {
-    change(`turn Google Play internal testing uploads ${playUpload}`);
-    if (!plan) {
-      const r = gh(['variable', 'set', 'PLAY_INTERNAL_UPLOAD', '--repo', repo, '--body', wantUpload]);
-      if (r.status !== 0) stop([`could not set variable PLAY_INTERNAL_UPLOAD: ${r.stderr.trim()}`]);
-    }
-  }
 }
 
 // ── Claude Code ───────────────────────────────────────────────────────────────
@@ -394,7 +566,7 @@ const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: '
 // sandboxed commands).
 const localPath = `${root}/.claude/settings.local.json`;
 const local = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {};
-const secretsOnDisk = [INFRA_ENV, keystore, ...(playKey ? [playKey] : [])];
+const secretsOnDisk = [INFRA_ENV, keystore, ...[playKey, fcmKeyFile].filter(Boolean)];
 const wantedLocal = {
   ...local,
   permissions: {
@@ -424,5 +596,5 @@ console.log(
     (noMail
       ? `\nFamily sign-in needs a mail server: set up custom SMTP at ${noMail} (another app in the project may already have one), then run npm run status.`
       : '') +
-    (plan ? '' : '\nNext: on GitHub, Actions → "Release Shoutan Dev" → Run workflow builds a Shoutan Dev APK.'),
+    (plan ? '' : '\nNext: npm run build:dev builds a Kiban Dev APK, and npm run release:play sends Kiban to Google Play.'),
 );

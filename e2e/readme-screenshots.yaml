@@ -1,4 +1,4 @@
-# The screenshots in README.md, from a fresh install: the welcome and cover, the main menu, a beginner
+# The screenshots in README.md, from a fresh install: the welcome and cover, the Games screen, Go's menu, a beginner
 # game against the bot with the Coach, a rated game through marking, the count and the result with the
 # rank, and a face-to-face game. Run by hand on the emulator; the images land in the
 # output folder's takeScreenshot/ and are copied into screenshots/.
@@ -17,10 +17,6 @@ appId: ${APP_ID}
 - tapOn: { id: 'welcome-name' }
 - inputText: 'Jane Doe'
 - scrollUntilVisible:
-    element: { id: 'welcome-level-basics' }
-    direction: DOWN
-- tapOn: { id: 'welcome-level-basics' }
-- scrollUntilVisible:
     element: { id: 'welcome-avatar-5' }
     direction: DOWN
 - tapOn: { id: 'welcome-avatar-5' }
@@ -29,6 +25,9 @@ appId: ${APP_ID}
     direction: DOWN
 - tapOn: { id: 'welcome-next' }
 - tapOn: { id: 'welcome-done' }
+- waitForAnimationToEnd
+- takeScreenshot: games
+- runFlow: { file: common/open-go.yaml, env: { LEVEL: 'basics' } }
 - waitForAnimationToEnd
 - runFlow:
     file: common/tap-twice.yaml
@@ -52,14 +51,14 @@ appId: ${APP_ID}
 
 # The replays run without the Coach and the Guide's helps, which would put advice on the boards.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'quick-teaching' }
     direction: DOWN
 - tapOn: { id: 'quick-teaching' }
 - tapOn: { id: 'sheet-close' }
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'new-game' }
 - runFlow: common/helps-off.yaml
 
 # GNU Go (Black) against CrazyStone (White), 9×9, 2006 Computer Olympiad.
@@ -159,7 +158,7 @@ appId: ${APP_ID}
 
 # Honinbo Shusaku (Black) against Honinbo Shuwa (White), 1846, to the last move before White resigned.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'new-game' }
 - tapOn: { id: 'hub-play-human' }
 - tapOn: { id: 'hub-size-19' }
 - scrollUntilVisible:

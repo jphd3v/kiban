@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+---
+# Reversi against the bot from the Games screen: the board behind the ways to play, a disc played with one tap, the
+# bot's answer with the discs it turns, resigning, and the Games screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- scrollUntilVisible:
+    element: { id: 'games-reversi' }
+    direction: DOWN
+- tapOn: { id: 'games-reversi' }
+- assertVisible: { id: 'reversi-play-bot' }
+- takeScreenshot: reversi-choices
+- tapOn: { id: 'reversi-play-bot' }
+- tapOn: { id: 'reversi-start' }
+- assertVisible: 'f5, empty, can play here'
+- tapOn: { id: 'sq-f5' }
+- extendedWaitUntil:
+    visible: 'Tester, to play.*'
+    timeout: 15000
+- assertVisible: 'f5, black disc.*'
+- takeScreenshot: reversi-bot
+- tapOn: { id: 'reversi-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'reversi-new-game' }
+- tapOn: { id: 'reversi-games' }
+- scrollUntilVisible:
+    element: { id: 'games-reversi' }
+    direction: DOWN

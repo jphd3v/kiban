@@ -1,0 +1,49 @@
+appId: ${APP_ID}
+---
+# The phone joins the family from the shared profile, a family member asks it to play Reversi and
+# moves first, and the phone accepts from the Games screen's inbox and answers until the member resigns.
+# scripts/test-online.mjs --app kiban plays the member.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: ${FIRST_NAME}
+- tapOn: { id: 'games-profile' }
+- runFlow: ../common/sign-in.yaml
+- scrollUntilVisible:
+    element: { id: 'hub-family-code' }
+    direction: DOWN
+- tapOn: { id: 'hub-family-code' }
+- inputText: 'local-family'
+# The keyboard covers the button; scrolling brings it above.
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
+- extendedWaitUntil:
+    notVisible: { id: 'hub-family-code' }
+    timeout: 20000
+- scrollUntilVisible:
+    element: { id: 'hub-profile-done' }
+    direction: DOWN
+- tapOn: { id: 'hub-profile-done' }
+- scrollUntilVisible:
+    element: { id: 'games-reversi' }
+    direction: DOWN
+# The invitation waits in the Games screen's inbox, with Join.
+- extendedWaitUntil:
+    visible: '.*Wants to play with you.*'
+    timeout: 60000
+- takeScreenshot: reversi-inbox
+- tapOn: 'Join'
+- extendedWaitUntil:
+    visible: '${FIRST_NAME}, to play.*'
+    timeout: 30000
+- assertVisible: 'f5, black disc.*'
+- tapOn: { id: 'sq-f6' }
+- extendedWaitUntil:
+    visible: 'f6, white disc.*'
+    timeout: 30000
+- takeScreenshot: reversi-online
+- extendedWaitUntil:
+    visible: '.* resigned'
+    timeout: 60000

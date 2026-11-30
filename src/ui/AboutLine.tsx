@@ -5,7 +5,7 @@ import { Cover } from './Cover';
 import { t } from './i18n';
 import { colors, fonts } from './theme';
 
-/** Copyright, licence and version in one small line that opens the cover picture, which links to the source code. */
+/** Copyright, licence and version in one small line that opens the app's cover, which links to the source code. */
 export function AboutLine({ testID }: { testID: string }) {
   const [open, setOpen] = useState(false);
   return (

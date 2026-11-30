@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GameEvent, GameMeta, replay, RULES_VERSION, seal, SealedEvent, startOnline, summary, Summary } from '../log';
+import { GameEvent, GameMeta, replay, RULES_VERSION, seal, SealedEvent, startOnline, summary, Summary } from '../../games/go/online/log';
 
 /**
  * Online games as the app seals them, frozen as files. Every later app must keep replaying them to

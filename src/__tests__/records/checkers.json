@@ -1,0 +1,628 @@
+{
+  "format": 1,
+  "id": "00000000-0000-4000-8000-000000000004",
+  "game": "checkers",
+  "rules": 1,
+  "mode": "bot",
+  "startedAt": "2026-11-22T18:00:00.000Z",
+  "endedAt": "2026-11-22T18:08:25.000Z",
+  "utcOffset": 120,
+  "app": {
+    "build": "kiban",
+    "variant": "local",
+    "version": "1.0.0",
+    "versionCode": 500
+  },
+  "install": "11111111-1111-4111-8111-111111111111",
+  "seats": {
+    "black": {
+      "kind": "bot",
+      "seed": 11
+    },
+    "white": {
+      "kind": "you",
+      "name": "Tester",
+      "avatar": "fox",
+      "player": "p-1"
+    }
+  },
+  "you": "white",
+  "moves": [
+    {
+      "path": [11, 15],
+      "color": "black"
+    },
+    {
+      "path": [23, 18],
+      "color": "white"
+    },
+    {
+      "path": [7, 11],
+      "color": "black"
+    },
+    {
+      "path": [22, 17],
+      "color": "white"
+    },
+    {
+      "path": [15, 22],
+      "color": "black"
+    },
+    {
+      "path": [25, 18],
+      "color": "white"
+    },
+    {
+      "path": [10, 14],
+      "color": "black"
+    },
+    {
+      "path": [17, 10],
+      "color": "white"
+    },
+    {
+      "path": [6, 15, 22],
+      "color": "black"
+    },
+    {
+      "path": [26, 17],
+      "color": "white"
+    },
+    {
+      "path": [11, 15],
+      "color": "black"
+    },
+    {
+      "path": [21, 16],
+      "color": "white"
+    },
+    {
+      "path": [9, 13],
+      "color": "black"
+    },
+    {
+      "path": [16, 9],
+      "color": "white"
+    },
+    {
+      "path": [5, 14, 21],
+      "color": "black"
+    },
+    {
+      "path": [24, 17],
+      "color": "white"
+    },
+    {
+      "path": [8, 13],
+      "color": "black"
+    },
+    {
+      "path": [17, 8],
+      "color": "white"
+    },
+    {
+      "path": [4, 13],
+      "color": "black"
+    },
+    {
+      "path": [31, 26],
+      "color": "white"
+    },
+    {
+      "path": [1, 6],
+      "color": "black"
+    },
+    {
+      "path": [26, 22],
+      "color": "white"
+    },
+    {
+      "path": [6, 9],
+      "color": "black"
+    },
+    {
+      "path": [27, 23],
+      "color": "white"
+    },
+    {
+      "path": [0, 5],
+      "color": "black"
+    },
+    {
+      "path": [23, 18],
+      "color": "white"
+    },
+    {
+      "path": [15, 19],
+      "color": "black"
+    },
+    {
+      "path": [30, 25],
+      "color": "white"
+    },
+    {
+      "path": [5, 8],
+      "color": "black"
+    },
+    {
+      "path": [25, 21],
+      "color": "white"
+    },
+    {
+      "path": [3, 7],
+      "color": "black"
+    },
+    {
+      "path": [18, 15],
+      "color": "white"
+    },
+    {
+      "path": [7, 11],
+      "color": "black"
+    },
+    {
+      "path": [15, 10],
+      "color": "white"
+    },
+    {
+      "path": [9, 14],
+      "color": "black"
+    },
+    {
+      "path": [10, 7],
+      "color": "white"
+    },
+    {
+      "path": [11, 15],
+      "color": "black"
+    },
+    {
+      "path": [7, 3],
+      "color": "white"
+    },
+    {
+      "path": [8, 12],
+      "color": "black"
+    },
+    {
+      "path": [29, 24],
+      "color": "white"
+    },
+    {
+      "path": [14, 18],
+      "color": "black"
+    },
+    {
+      "path": [21, 16],
+      "color": "white"
+    },
+    {
+      "path": [18, 25],
+      "color": "black"
+    },
+    {
+      "path": [16, 9],
+      "color": "white"
+    },
+    {
+      "path": [25, 29],
+      "color": "black"
+    },
+    {
+      "path": [9, 5],
+      "color": "white"
+    },
+    {
+      "path": [19, 23],
+      "color": "black"
+    },
+    {
+      "path": [5, 1],
+      "color": "white"
+    },
+    {
+      "path": [23, 26],
+      "color": "black"
+    },
+    {
+      "path": [24, 21],
+      "color": "white"
+    },
+    {
+      "path": [26, 30],
+      "color": "black"
+    },
+    {
+      "path": [21, 17],
+      "color": "white"
+    },
+    {
+      "path": [29, 25],
+      "color": "black"
+    },
+    {
+      "path": [17, 14],
+      "color": "white"
+    },
+    {
+      "path": [15, 18],
+      "color": "black"
+    },
+    {
+      "path": [28, 24],
+      "color": "white"
+    },
+    {
+      "path": [25, 22],
+      "color": "black"
+    },
+    {
+      "path": [14, 9],
+      "color": "white"
+    },
+    {
+      "path": [22, 17],
+      "color": "black"
+    },
+    {
+      "path": [1, 6],
+      "color": "white"
+    },
+    {
+      "path": [18, 22],
+      "color": "black"
+    },
+    {
+      "path": [6, 10],
+      "color": "white"
+    },
+    {
+      "path": [22, 25],
+      "color": "black"
+    },
+    {
+      "path": [10, 15],
+      "color": "white"
+    },
+    {
+      "path": [25, 29],
+      "color": "black"
+    },
+    {
+      "path": [15, 10],
+      "color": "white"
+    },
+    {
+      "path": [30, 25],
+      "color": "black"
+    },
+    {
+      "path": [10, 15],
+      "color": "white"
+    },
+    {
+      "path": [25, 22],
+      "color": "black"
+    },
+    {
+      "path": [15, 11],
+      "color": "white"
+    },
+    {
+      "path": [29, 25],
+      "color": "black"
+    },
+    {
+      "path": [24, 21],
+      "color": "white"
+    },
+    {
+      "path": [17, 24],
+      "color": "black"
+    },
+    {
+      "path": [9, 5],
+      "color": "white"
+    },
+    {
+      "path": [22, 18],
+      "color": "black"
+    },
+    {
+      "path": [5, 0],
+      "color": "white"
+    },
+    {
+      "path": [24, 21],
+      "color": "black"
+    },
+    {
+      "path": [0, 4],
+      "color": "white"
+    },
+    {
+      "path": [21, 17],
+      "color": "black"
+    },
+    {
+      "path": [4, 8],
+      "color": "white"
+    },
+    {
+      "path": [25, 22],
+      "color": "black"
+    },
+    {
+      "path": [3, 7],
+      "color": "white"
+    },
+    {
+      "path": [17, 14],
+      "color": "black"
+    },
+    {
+      "path": [8, 4],
+      "color": "white"
+    },
+    {
+      "path": [2, 6],
+      "color": "black"
+    },
+    {
+      "path": [4, 8],
+      "color": "white"
+    },
+    {
+      "path": [22, 17],
+      "color": "black"
+    },
+    {
+      "path": [8, 4],
+      "color": "white"
+    },
+    {
+      "path": [6, 9],
+      "color": "black"
+    },
+    {
+      "path": [4, 8],
+      "color": "white"
+    },
+    {
+      "path": [9, 13],
+      "color": "black"
+    },
+    {
+      "path": [7, 10],
+      "color": "white"
+    },
+    {
+      "path": [14, 7],
+      "color": "black"
+    },
+    {
+      "path": [11, 2],
+      "color": "white"
+    },
+    {
+      "path": [18, 14],
+      "color": "black"
+    },
+    {
+      "path": [2, 6],
+      "color": "white"
+    },
+    {
+      "path": [14, 9],
+      "color": "black"
+    },
+    {
+      "path": [6, 2],
+      "color": "white"
+    },
+    {
+      "path": [12, 16],
+      "color": "black"
+    },
+    {
+      "path": [2, 7],
+      "color": "white"
+    },
+    {
+      "path": [16, 21],
+      "color": "black"
+    },
+    {
+      "path": [7, 11],
+      "color": "white"
+    },
+    {
+      "path": [21, 25],
+      "color": "black"
+    },
+    {
+      "path": [11, 7],
+      "color": "white"
+    },
+    {
+      "path": [25, 30],
+      "color": "black"
+    },
+    {
+      "path": [8, 12],
+      "color": "white"
+    },
+    {
+      "path": [30, 26],
+      "color": "black"
+    },
+    {
+      "path": [7, 3],
+      "color": "white"
+    },
+    {
+      "path": [26, 22],
+      "color": "black"
+    },
+    {
+      "path": [12, 16],
+      "color": "white"
+    },
+    {
+      "path": [22, 18],
+      "color": "black"
+    },
+    {
+      "path": [16, 12],
+      "color": "white"
+    },
+    {
+      "path": [17, 21],
+      "color": "black"
+    },
+    {
+      "path": [12, 8],
+      "color": "white"
+    },
+    {
+      "path": [13, 17],
+      "color": "black"
+    },
+    {
+      "path": [8, 12],
+      "color": "white"
+    },
+    {
+      "path": [17, 22],
+      "color": "black"
+    },
+    {
+      "path": [12, 8],
+      "color": "white"
+    },
+    {
+      "path": [21, 17],
+      "color": "black"
+    },
+    {
+      "path": [3, 7],
+      "color": "white"
+    },
+    {
+      "path": [22, 25],
+      "color": "black"
+    },
+    {
+      "path": [20, 16],
+      "color": "white"
+    },
+    {
+      "path": [25, 29],
+      "color": "black"
+    },
+    {
+      "path": [7, 10],
+      "color": "white"
+    },
+    {
+      "path": [29, 24],
+      "color": "black"
+    },
+    {
+      "path": [10, 7],
+      "color": "white"
+    },
+    {
+      "path": [24, 21],
+      "color": "black"
+    },
+    {
+      "path": [16, 12],
+      "color": "white"
+    },
+    {
+      "path": [9, 13],
+      "color": "black"
+    },
+    {
+      "path": [8, 4],
+      "color": "white"
+    },
+    {
+      "path": [17, 14],
+      "color": "black"
+    },
+    {
+      "path": [12, 8],
+      "color": "white"
+    },
+    {
+      "path": [14, 9],
+      "color": "black"
+    },
+    {
+      "path": [7, 3],
+      "color": "white"
+    },
+    {
+      "path": [21, 16],
+      "color": "black"
+    },
+    {
+      "path": [4, 0],
+      "color": "white"
+    },
+    {
+      "path": [13, 4],
+      "color": "black"
+    },
+    {
+      "path": [3, 7],
+      "color": "white"
+    },
+    {
+      "path": [18, 14],
+      "color": "black"
+    },
+    {
+      "path": [7, 2],
+      "color": "white"
+    },
+    {
+      "path": [14, 10],
+      "color": "black"
+    },
+    {
+      "path": [2, 7],
+      "color": "white"
+    },
+    {
+      "path": [10, 3],
+      "color": "black"
+    },
+    {
+      "path": [0, 5],
+      "color": "white"
+    },
+    {
+      "path": [9, 0],
+      "color": "black"
+    }
+  ],
+  "moveTimes": [
+    0, 3500, 7000, 10500, 14000, 17500, 21000, 24500, 28000, 31500, 35000, 38500, 42000, 45500, 49000, 52500, 56000, 59500, 63000, 66500,
+    70000, 73500, 77000, 80500, 84000, 87500, 91000, 94500, 98000, 101500, 105000, 108500, 112000, 115500, 119000, 122500, 126000, 129500,
+    133000, 136500, 140000, 143500, 147000, 150500, 154000, 157500, 161000, 164500, 168000, 171500, 175000, 178500, 182000, 185500, 189000,
+    192500, 196000, 199500, 203000, 206500, 210000, 213500, 217000, 220500, 224000, 227500, 231000, 234500, 238000, 241500, 245000, 248500,
+    252000, 255500, 259000, 262500, 266000, 269500, 273000, 276500, 280000, 283500, 287000, 290500, 294000, 297500, 301000, 304500, 308000,
+    311500, 315000, 318500, 322000, 325500, 329000, 332500, 336000, 339500, 343000, 346500, 350000, 353500, 357000, 360500, 364000, 367500,
+    371000, 374500, 378000, 381500, 385000, 388500, 392000, 395500, 399000, 402500, 406000, 409500, 413000, 416500, 420000, 423500, 427000,
+    430500, 434000, 437500, 441000, 444500, 448000, 451500, 455000, 458500, 462000, 465500, 469000, 472500, 476000, 479500, 483000, 486500,
+    490000, 493500, 497000, 500500, 504000
+  ],
+  "final": "W:W:BK1,K4,K5,K17",
+  "result": {
+    "winner": "black",
+    "reason": "captured"
+  }
+}

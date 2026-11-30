@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs every check in order. The database tests need Docker and the local Supabase stack and
 // take most of the time, so on a laptop they run only when something they test has changed
-// since main; CI runs `--all` on every push, so nothing reaches main untested.
+// since main; `--all` runs everything, as `Verify` in CI does when started by hand.
 import { execFileSync } from 'node:child_process';
 
 const all = process.argv.includes('--all');
@@ -24,12 +24,13 @@ function changedFiles() {
 }
 
 /** What the database tests exercise: migrations, the hosted install, and the code that talks to them. */
-const DATABASE = /^(supabase\/|src\/net\/|src\/online\/|scripts\/(test-db|test-schema|schema-sql)\.mjs|scripts\/lib\/schema\.mjs)/;
+const DATABASE =
+  /^(supabase\/|src\/net\/|src\/games\/[^/]+\/online\/|scripts\/(test-db|test-schema|schema-sql|db-local)\.mjs|scripts\/lib\/schema\.mjs|src\/games\/ids\.json)/;
 
-const steps = ['guard', 'format:check', 'lint', 'lint:workflows', 'typecheck', 'test:coverage', 'test:scripts'];
+const steps = ['guard', 'format:check', 'lint', 'lint:workflows', 'typecheck', 'test:scripts', 'test:coverage'];
 const changed = all ? null : changedFiles();
 const database = all || changed === null || changed.some((f) => DATABASE.test(f));
-if (database) steps.push('test:db', 'test:schema');
+if (database) steps.push('test:schema', 'test:db');
 
 for (const step of steps) execFileSync('npm', ['run', step], { stdio: 'inherit' });
-if (!database) console.log('Database tests skipped: nothing they test changed since main. CI runs them on every push.');
+if (!database) console.log('Database tests skipped: nothing they test changed since main. `npm run verify:all` runs them.');

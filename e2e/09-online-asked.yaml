@@ -1,6 +1,6 @@
 appId: ${APP_ID}
 ---
-# A family member asks the phone to play: the ask shows in Play online, and Join starts the game.
+# A family member asks the phone to play: the ask shows on the Online page, and Join starts the game.
 # scripts/test-online.mjs plays the family member.
 - launchApp:
     clearState: true
@@ -9,19 +9,12 @@ appId: ${APP_ID}
 - inputText: ${FIRST_NAME}
 # Not hideKeyboard: on Android it presses back, which steps the welcome back.
 - scrollUntilVisible:
-    element: { id: 'welcome-level-beginner' }
-    direction: DOWN
-- tapOn: { id: 'welcome-level-beginner' }
-- scrollUntilVisible:
-    element: { id: 'welcome-avatar-5' }
-    direction: DOWN
-- tapOn: { id: 'welcome-avatar-5' }
-- scrollUntilVisible:
     element: { id: 'welcome-next' }
     direction: DOWN
 - tapOn: { id: 'welcome-next' }
 # Family sign-in is offered next, and passed by here.
 - tapOn: { id: 'welcome-done' }
+- runFlow: { file: common/open-go.yaml, env: { LEVEL: 'beginner' } }
 # The level starts some of the Guide's helps; the flows are written for a plain board.
 - runFlow: common/helps-off.yaml
 # Play online asks for an email sign-in first, then the family code; the player joins under the welcome's name.
@@ -30,25 +23,34 @@ appId: ${APP_ID}
     direction: DOWN
 - tapOn: { id: 'hub-play-online' }
 - runFlow: common/sign-in.yaml
-- tapOn: { id: 'family-code' }
+- tapOn: { id: 'hub-family-code' }
 - inputText: 'not-the-code'
-- tapOn: { id: 'register' }
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
 - extendedWaitUntil:
-    visible: 'That family code did not match[.] Please try again[.]'
+    visible: { id: 'hub-family-error' }
     timeout: 20000
-- tapOn: { id: 'family-code' }
+- tapOn: { id: 'hub-family-code' }
 - eraseText: 20
 - inputText: 'local-family'
-- tapOn: { id: 'register' }
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
 - extendedWaitUntil:
-    visible: 'Playing as ${FIRST_NAME}'
+    notVisible: { id: 'hub-family-code' }
     timeout: 20000
+# The ask waits in the Games screen's inbox, with Join.
+- tapOn: { id: 'online-back' }
+- tapOn: { id: 'hub-games' }
 - extendedWaitUntil:
-    visible: { id: 'invitations' }
+    visible: { id: 'inbox-join-.*' }
     timeout: 60000
-- assertVisible: 'Wants to play with you'
+- assertVisible: '.*Wants to play with you.*'
 - takeScreenshot: asked-to-play
-- tapOn: 'Join game'
+- tapOn: { id: 'inbox-join-.*' }
 - extendedWaitUntil:
     visible: { id: 'player-black', text: 'E2E opponent.*' }
     timeout: 30000

@@ -92,6 +92,35 @@ describe('writing a finished game', () => {
     expect(f.core.rules).toBe(1);
   });
 
+  it('keeps the time of each move, the takebacks, and the app, phone and bot the game was played on', () => {
+    const g = counted();
+    const n = finishedGame(g, ctx)!.core.moves.length;
+    const moveTimes = Array.from({ length: n }, (_, i) => i * 1000);
+    const takebacks = [{ from: 2, moves: [p('A1')], times: [5000], at: 6000 }];
+    const app = { build: 'kiban', variant: 'prod', version: '1.0.0', versionCode: 560, commit: '0123456789ab' };
+    const f = finishedGame(g, { ...ctx, moveTimes, takebacks, utcOffset: 120, app, install: 'abc', bot: { level: 2, net: 'kata' } })!;
+    expect(f.meta).toMatchObject({ moveTimes, takebacks, utcOffset: 120, app, install: 'abc', bot: { level: 2, net: 'kata' } });
+    expect(game(JSON.parse(JSON.stringify(f)))).toEqual(f);
+  });
+
+  it('marks a game played against the owner’s own bot, which moves no rating', () => {
+    const f = finishedGame(counted(), { ...ctx, bot: { level: 7, net: 'kata', model: 'own' } })!;
+    expect(f.meta.bot).toEqual({ level: 7, net: 'kata', model: 'own' });
+    expect(game(JSON.parse(JSON.stringify(f)))).toEqual(f);
+    const rated = finishedGame(counted(), {
+      ...ctx,
+      bot: { level: 7, net: 'kata', model: 'own' },
+      rating: { before: 150, after: 210, opponent: 750 },
+    })!;
+    expect(readFinished(JSON.parse(JSON.stringify(rated)))).toBeNull();
+  });
+
+  it('keeps no times unless there is one for every move', () => {
+    const f = finishedGame(counted(), { ...ctx, moveTimes: [0, 1] })!;
+    expect(f.meta).not.toHaveProperty('moveTimes');
+    expect(finishedGame(counted(), ctx)!.meta).toEqual({ mode: 'bot', you: 'black', handicap: 0 });
+  });
+
   it('names the account the phone was signed in to, and no one signed out', () => {
     expect(finishedGame(counted(), { ...ctx, player: ME })!.meta.player).toBe(ME);
     expect(finishedGame(counted(), { ...ctx, player: null })!.meta).not.toHaveProperty('player');

@@ -34,6 +34,33 @@ export function supabaseManagement({ token, fetchImpl = fetch }) {
     pooler: (ref) => call('GET', `/projects/${ref}/config/database/pooler`),
     health: (ref, services) => call('GET', `/projects/${ref}/health?${services.map((s) => `services=${s}`).join('&')}`),
     restart: (ref) => call('POST', `/projects/${ref}/restart`),
+    /** The Edge Function `slug`, or null when the project has none by that name. */
+    async edgeFunction(ref, slug) {
+      try {
+        return await call('GET', `/projects/${ref}/functions/${slug}`);
+      } catch (e) {
+        if (/: 404 /.test(e.message)) return null;
+        throw e;
+      }
+    },
+    /** Deploys `files` ([name, source] pairs) as Edge Function `slug`; the platform bundles them. */
+    async deployFunction(ref, slug, files, metadata) {
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name: slug, ...metadata })], { type: 'application/json' }));
+      for (const [name, source] of files) form.append('file', new Blob([source], { type: 'application/typescript' }), name);
+      const r = await fetchImpl(`${API}/v1/projects/${ref}/functions/deploy?slug=${slug}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      if (!r.ok) throw new Error(`Supabase POST /projects/${ref}/functions/deploy: ${r.status} ${(await r.text()).slice(0, 500)}`);
+      return r.json();
+    },
+    deleteFunction: (ref, slug) => call('DELETE', `/projects/${ref}/functions/${slug}`),
+    /** The Edge Functions' secrets: each name with the SHA-256 of its value. */
+    secrets: (ref) => call('GET', `/projects/${ref}/secrets`),
+    setSecrets: (ref, secrets) => call('POST', `/projects/${ref}/secrets`, secrets),
+    deleteSecrets: (ref, names) => call('DELETE', `/projects/${ref}/secrets`, names),
     logs: (ref, sql, since) =>
       call(
         'GET',

@@ -36,7 +36,7 @@ appId: ${APP_ID}
 
 # The language is chosen in Settings, here opened from the menu at the top right; the board's labels and the status follow at once.
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'opt-lang-fi' }
     direction: DOWN
@@ -46,7 +46,7 @@ appId: ${APP_ID}
 - assertVisible: { id: 'player-white', text: '.*, vuorossa' }
 - takeScreenshot: finnish
 - tapOn: { id: 'options' }
-- tapOn: { id: 'options-settings' }
+- tapOn: { id: 'hub-options' }
 - scrollUntilVisible:
     element: { id: 'opt-lang-en' }
     direction: DOWN

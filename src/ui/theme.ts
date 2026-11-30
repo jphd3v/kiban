@@ -12,6 +12,9 @@ export const colors = {
   danger: '#F06E5B',
   /** Stones whose fate is open: violet, the wood's opposite and neither good nor bad, so it never sinks into the board. */
   open: '#B58CFF',
+  /** Over the board while it shows an earlier position of an online game. */
+  lookingBack: 'rgba(181, 140, 255, 0.16)',
+  lookingBackEdge: '#B58CFF',
   /** A family member who has Play online open now. */
   online: '#7CC77F',
   /** A rank gone up after a game. */
@@ -23,6 +26,15 @@ export const colors = {
   woodLight: '#E8BC7C',
   woodDark: '#C38D4C',
   woodEdge: '#8F6130',
+  /**
+   * The last move's squares, on light and dark wood: yellow-green, a hue the wood never has, so a marked
+   * dark square can't pass for a light one, and pale enough to stay behind the pieces.
+   */
+  lastLight: '#C5C144',
+  lastDark: '#B1A72A',
+  /** The square of the piece the player has picked up: a deeper green than the last move's. */
+  pickedLight: '#97A957',
+  pickedDark: '#85923F',
   grid: '#4A3117',
   coord: '#7C5631',
   /** Labels over the board that belong to neither player: amber, so they never read as a black or white stone's. */

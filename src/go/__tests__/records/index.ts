@@ -36,6 +36,11 @@ export function broken(): [string, Json][] {
   const online = read('v1/online-19-scored.json') as Json;
   const faceToFace = read('v1/face-to-face-9-resumed.json') as Json;
   const laterRules = read('newer/rules-5.json') as Json;
+  const timed = read('v1/bot-9-took-back-timed-scored.json') as Json;
+  const own = read('v1/bot-9-own-bot-scored.json') as Json;
+  const steady = read('v1/bot-9-own-bot-steady-scored.json') as Json;
+  const learned = read('v1/bot-9-own-bot-learned-scored.json') as Json;
+  const commit = read('v1/bot-9-app-commit-scored.json') as Json;
   const cases: [string, Json, Change][] = [
     ['no format', base, (r) => delete r.format],
     ['format 0', base, (r) => (r.format = 0)],
@@ -115,6 +120,56 @@ export function broken(): [string, Json][] {
     ['took back written as anything but true', base, (r) => (delete r.meta.rating, (r.meta.tookBack = false))],
     ['a game with moves taken back that moved the rating', base, (r) => (r.meta.tookBack = true)],
     ['moves taken back face to face', faceToFace, (r) => (r.meta.tookBack = true)],
+    ['a time for fewer moves than were played', timed, (r) => (r.meta.moveTimes = [0, 1])],
+    ['a time that is not a whole number', timed, (r) => ((r.meta.moveTimes as unknown[])[3] = 1.5)],
+    ['a time before the one before it', timed, (r) => ((r.meta.moveTimes as unknown[])[3] = 10)],
+    ['a negative time', timed, (r) => ((r.meta.moveTimes as unknown[])[0] = -1)],
+    ['times for a game with no moves', timed, (r) => ((r.core.moves = []), (r.core.dead = []))],
+    ['no takebacks listed', timed, (r) => (r.meta.takebacks = [])],
+    ['a takeback of no moves', timed, (r) => (r.meta.takebacks = [{ from: 1, moves: [] }])],
+    ['a takeback of a move off the board', timed, (r) => (r.meta.takebacks = [{ from: 1, moves: [81] }])],
+    ['a takeback without where it was made', timed, (r) => (r.meta.takebacks = [{ moves: [3] }])],
+    ['takeback times for other moves than it took', timed, (r) => (r.meta.takebacks = [{ from: 1, moves: [3, 4], times: [5] }])],
+    ['a takeback made at a negative time', timed, (r) => (r.meta.takebacks = [{ from: 1, moves: [3], at: -1 }])],
+    ['a UTC offset in hours', timed, (r) => (r.meta.utcOffset = 2.5)],
+    ['a UTC offset beyond a day', timed, (r) => (r.meta.utcOffset = 1500)],
+    ['an app that is not named', timed, (r) => (r.meta.app = { build: 'kiban' })],
+    ['an install written as something other than text', timed, (r) => (r.meta.install = 7)],
+    ['an own-bot game that moved the rating', own, (r) => (r.meta.rating = { before: 150, after: 212, opponent: 750 })],
+    ['a bot model that is not the owner’s own', own, (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'mine' })],
+    ['steady play against a bot that is not the owner’s own', timed, (r) => (r.meta.bot = { level: 7, net: 'kata', steady: true })],
+    ['steady written as anything but true', steady, (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'own', steady: false })],
+    [
+      'learned from something for a bot that is not the owner’s own',
+      timed,
+      (r) => (r.meta.bot = { level: 7, net: 'kata', learned: { decisions: 1, games: 1, available: 1 } }),
+    ],
+    [
+      'a count of learned moves below nothing',
+      learned,
+      (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'own', learned: { decisions: -1, games: 1, available: 1 } }),
+    ],
+    [
+      'learned with a count of games missing',
+      learned,
+      (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'own', learned: { decisions: 1, available: 1 } }),
+    ],
+    [
+      'learned with a count that is not whole',
+      learned,
+      (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'own', learned: { decisions: 1.5, games: 1, available: 1 } }),
+    ],
+    [
+      'learned with something besides the counts',
+      learned,
+      (r) => (r.meta.bot = { level: 7, net: 'kata', model: 'own', learned: { decisions: 1, games: 1, available: 1, rank: 5 } }),
+    ],
+    ['a commit that is not hex', commit, (r) => ((r.meta.app as Json).commit = 'not-a-commit')],
+    ['a commit in capitals', commit, (r) => ((r.meta.app as Json).commit = '0123456789AB')],
+    ['a commit of the wrong length', commit, (r) => ((r.meta.app as Json).commit = '0123456')],
+    ['a commit that is not text', commit, (r) => ((r.meta.app as Json).commit = 123456789012)],
+    ['a bot with no level', timed, (r) => (r.meta.bot = { net: 'kata' })],
+    ['a bot game of an online record', online, (r) => (r.meta.bot = { level: 1, net: 'kata' })],
   ];
   return cases.map(([name, record, change]) => {
     const r = clone(record) as Parameters<Change>[0];

@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -25,6 +25,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
 const apache = read('scripts/licences/Apache-2.0.txt');
+const gpl2 = read('scripts/licences/GPL-2.0.txt');
 const onnxVersion = read('modules/go-net/android/build.gradle').match(/onnxruntime-android:([\d.]+)/)[1];
 
 const native = [
@@ -36,6 +37,18 @@ const native = [
   },
   { name: 'ONNX Runtime', version: onnxVersion, licence: 'MIT', text: mit('Microsoft Corporation') },
   { name: 'Ionicons', licence: 'MIT', text: mit('2015-present Ionic (http://ionic.io/)') },
+  {
+    name: 'Chess pieces (cburnett), by Colin M.L. Burnett',
+    note: 'From Wikimedia Commons by way of Lichess. Under the GNU GPL, version 2 or later.',
+    licence: 'GPL-2.0-or-later',
+    text: gpl2,
+  },
+  {
+    name: 'Chinese chess pictures, by Jasmin Scharrer and Sebastian Pipping',
+    note: 'Euro Xiangqi JS pieces, optimized and red pieces recoloured from https://github.com/hartwork/xiangqi-setup/tree/master/xiangqi_setup/themes/pieces/euro_xiangqi_js. Licensed under https://creativecommons.org/licenses/by/4.0/.',
+    licence: 'CC-BY-4.0',
+    text: read('src/games/xiangqi/PICTURE-LICENSE.txt'),
+  },
   { name: 'SQLite', licence: 'Public domain', text: 'The author disclaims copyright to this source code.' },
   { name: 'Hermes, Yoga, Fresco and Infer annotations', licence: 'MIT', text: mit('Meta Platforms, Inc. and affiliates.') },
   { name: 'Brotli', licence: 'MIT', text: mit('2009, 2010, 2013-2016 by the Brotli Authors.') },
@@ -66,7 +79,14 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
     'OkHttp, Okio and zstd-kmp (Square)',
     'SoLoader and fbjni (Meta)',
     'JSpecify and javax.inject',
+    'Firebase Cloud Messaging, Firebase common libraries and DataTransport (Google)',
   ].map((name) => ({ name, licence: 'Apache-2.0', text: apache })),
+  {
+    name: 'Google Play services: base, basement, cloud messaging, stats and tasks',
+    note: 'Linked for push notifications, under the additional permission in the README.',
+    licence: 'Android Software Development Kit License',
+    text: 'Distributed by Google under the Android Software Development Kit License Agreement: https://developer.android.com/studio/terms',
+  },
 ];
 
 /** The npm packages whose code is in the bundle, each with the licence files in its folder. */
@@ -86,6 +106,7 @@ function bundled() {
       'utf8',
     ),
   );
+  rmSync(out, { recursive: true, force: true });
   const folders = new Map();
   for (const source of map.sources) {
     const at = source.lastIndexOf('node_modules/');

@@ -250,8 +250,9 @@ function marginNow(state: GameState, r: NetReading) {
 const settled = (state: GameState, r: NetReading) => score(state).owner.every((o, p) => o !== EMPTY || Math.abs(r.ownership[p]) < 0.5);
 
 /**
- * The bot's move at `level` (1 to 7; 7 is the network's favourite every time). It resigns only late in a
- * game it is sure to lose, by a margin no beginner's mistake would make up.
+ * The bot's move at `level` (1 to 7; 7 is the network's favourite every time). Late in a game it is sure to
+ * lose, by a margin no beginner's mistake would make up, it passes rather than resigns, so the player can
+ * pass too and see the count.
  *
  * Passing follows this app's rules rather than the network's: players take dead stones off by agreement,
  * so after the opponent passes the bot passes whenever it wins the count as the board stands, instead
@@ -262,7 +263,7 @@ export function decide(state: GameState, r: NetReading, level = 7, loose = loose
   const area = state.size * state.size;
   const winRate = r.win;
   const late = state.moves.length > area / 2;
-  if (late && r.win < 0.02 && r.lead < -area / 8) return { kind: 'resign', winRate };
+  if (late && r.win < 0.02 && r.lead < -area / 8) return { kind: 'pass', winRate };
   if (state.consecutivePasses > 0 && marginNow(state, r) > 0) return { kind: 'pass', winRate };
   const order = Array.from(r.policy.keys()).sort((a, b) => r.policy[b] - r.policy[a]);
   const { heat, floor, slip = 0, wide = 0 } = loose;

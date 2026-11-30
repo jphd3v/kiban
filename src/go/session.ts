@@ -1,4 +1,5 @@
 import { guessDead } from './ai';
+import type { OwnLearned } from './saved';
 import type { AiDecision } from './katago';
 import { botRating, BotNet, handicapFor, rated, Rating } from './rating';
 import {
@@ -39,6 +40,12 @@ export interface Settings {
   bot?: BotLevel;
   /** The network the bot plays; absent is `kata`, as in games saved before there was a choice. */
   botNet?: BotNet;
+  /** `own` when the bot plays like the player, learned from their games: it has no level, and the game moves no rating. */
+  botModel?: 'own';
+  /** With `botModel`, it plays the move the player would most likely make, not a draw among good ones. */
+  botSteady?: true;
+  /** With `botModel`, what the bot had learned from when the game began. */
+  botLearned?: OwnLearned;
 }
 
 export const botLevel = (s: Settings): BotLevel => s.bot ?? 1;
@@ -138,7 +145,7 @@ export function botHandicap(rating: number, size: number, level: BotLevel = 1, n
 /** The player's rating after a finished game against the bot, or null for any other session. */
 export function ratedAfter(s: Session, me: Rating): Rating | null {
   const winner = s.game.result?.winner;
-  if (s.settings.opponent !== 'ai' || s.game.phase !== 'over' || !winner) return null;
+  if (s.settings.opponent !== 'ai' || s.settings.botModel === 'own' || s.game.phase !== 'over' || !winner) return null;
   const { humanColor, handicap } = s.settings;
   return rated(
     me,

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { build } from '../config';
 import { t } from './i18n';
 import notices from './notices.json';
 import { Sheet } from './Sheet';
@@ -9,7 +10,7 @@ import { colors, fonts } from './theme';
 const texts: Record<string, string> = notices.texts;
 
 /** Where the source code is published. */
-export const SOURCE = 'https://github.com/jphd3v/shoutan';
+export const SOURCE = 'https://github.com/jphd3v/kiban';
 
 /** Licence files are wrapped for a fixed-width terminal; on a phone each paragraph reads better as one flowing line. */
 const unwrap = (text: string) => text.replace(/([^\n])\n[ \t]*(?=[^\n])/g, '$1 ');
@@ -28,7 +29,9 @@ export function LicencesSheet({ visible, onClose }: { visible: boolean; onClose:
       testID="licences"
     >
       <Text style={styles.body}>
-        {t('Shoutan is free software: you can share and change it under the GNU Affero General Public License, version 3.')}{' '}
+        {t('{app} is free software: you can share and change it under the GNU Affero General Public License, version 3.', {
+          app: build.appName,
+        })}{' '}
         <Text style={styles.link} accessibilityRole="link" onPress={() => void Linking.openURL(SOURCE).catch(() => {})}>
           {SOURCE.replace('https://', '')}
         </Text>
@@ -36,7 +39,7 @@ export function LicencesSheet({ visible, onClose }: { visible: boolean; onClose:
       <Text style={styles.body}>
         {t('The cover picture was made by JPH with Google Gemini and ChatGPT. It is shared under the same licence.')}
       </Text>
-      <Text style={styles.body}>{t('Shoutan is built on these works. Tap one to read its licence.')}</Text>
+      <Text style={styles.body}>{t('{app} is built on these works. Tap one to read its licence.', { app: build.appName })}</Text>
       {notices.works.map((work) => {
         const shown = open === work.name;
         return (

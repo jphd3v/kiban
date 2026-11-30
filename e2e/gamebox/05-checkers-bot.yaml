@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+---
+# Checkers against the bot from the Games screen: the board behind the ways to play, a move by two taps, the bot's
+# answer, resigning, and the Games screen again.
+- runFlow:
+    file: welcome.yaml
+    env:
+      FIRST_NAME: 'Tester'
+- scrollUntilVisible:
+    element: { id: 'games-checkers' }
+    direction: DOWN
+- tapOn: { id: 'games-checkers' }
+- assertVisible: { id: 'checkers-play-bot' }
+- takeScreenshot: checkers-choices
+- tapOn: { id: 'checkers-play-bot' }
+- tapOn: { id: 'checkers-start' }
+- tapOn: { id: 'sq-11' }
+- assertVisible: '15, empty, can move here'
+- tapOn: { id: 'sq-15' }
+- extendedWaitUntil:
+    visible: 'Tester, to play.*'
+    timeout: 15000
+- assertVisible: '15, black piece.*'
+- takeScreenshot: checkers-bot
+- tapOn: { id: 'checkers-options' }
+- tapOn: { id: 'resign' }
+- tapOn: { id: 'resign-yes' }
+- assertVisible: 'You resigned'
+- tapOn: { id: 'checkers-new-game' }
+- tapOn: { id: 'checkers-games' }
+- scrollUntilVisible:
+    element: { id: 'games-checkers' }
+    direction: DOWN

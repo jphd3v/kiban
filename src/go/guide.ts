@@ -3,7 +3,6 @@
  * escape, atari). Pure and cheap enough to run after every move on 19×19.
  */
 import { openPoints } from './ai';
-import { formedTerritory } from './count';
 import { chainAt, Color, colorOf, EMPTY, GameState, isLegal, play, Stone, stoneOf } from './rules';
 
 export interface Moment {
@@ -36,16 +35,11 @@ export interface Liberty {
   last: Record<Color, boolean>;
 }
 
-/**
- * Every liberty on the board, each point once, leaving out points inside territory one colour already
- * holds: there they would only crowd the territory's own marks, and a last one there is no warning worth giving.
- */
+/** Every liberty on the board, each point once. */
 export function allLiberties(state: GameState): Liberty[] {
   const out = new Map<number, Liberty>();
-  const held = new Set(formedTerritory(state).flatMap((r) => r.points));
   for (const c of chains(state.board, state.size)) {
     for (const l of c.liberties) {
-      if (held.has(l)) continue;
       const d = out.get(l) ?? { point: l, black: false, white: false, last: { black: false, white: false } };
       d[c.color] = true;
       d.last[c.color] ||= c.liberties.size === 1;

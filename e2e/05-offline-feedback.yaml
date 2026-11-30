@@ -8,29 +8,25 @@ appId: ${APP_ID}
 - runFlow:
     file: common/tap-twice.yaml
     env: { NOW: 'off' }
-- tapOn: { id: 'hub-play-bot' }
-- tapOn: { id: 'hub-start' }
-- tapOn: { id: 'options' }
-- scrollUntilVisible:
-    element: { id: 'feedback' }
-    direction: DOWN
-# Feedback needs online play, so a player who hasn't signed in is asked to first.
-- tapOn: { id: 'feedback' }
+# Feedback, on the Games screen, needs online play, so a player who hasn't signed in is asked to first.
+- tapOn: { id: 'hub-games' }
+- tapOn: { id: 'games-feedback' }
 - assertVisible: 'Sign in and enter the family code to send feedback.'
 - assertVisible: { id: 'feedback-sign-in' }
 - takeScreenshot: offline-feedback
 - tapOn: { id: 'sheet-close' }
-- assertVisible: { id: 'player-black', text: '.*, to play' }
-- tapOn: { id: 'options' }
-- tapOn: { id: 'options-hub' }
+- tapOn: { id: 'games-go' }
 - tapOn: { id: 'hub-play-human' }
 - tapOn: { id: 'hub-start' }
 - tapOn: { id: 'pt-E5' }
 - assertVisible: 'E5, black stone'
-# The menu keeps an unfinished game when the app starts again; starting another game from it asks first, and Keep playing goes back to this one.
+# Go opens on an unfinished game when the app starts again; starting another game asks first, and Keep playing goes back to this one.
 - stopApp
 - launchApp
 - waitForAnimationToEnd
+- assertVisible: 'E5, black stone'
+- tapOn: { id: 'options' }
+- tapOn: { id: 'new-game' }
 - tapOn: { id: 'hub-play-bot' }
 - tapOn: { id: 'hub-start' }
 - assertVisible: 'Your current game will be lost.'
@@ -41,8 +37,10 @@ appId: ${APP_ID}
 - stopApp
 - launchApp
 - waitForAnimationToEnd
+- tapOn: { id: 'options' }
+- tapOn: { id: 'new-game' }
 - tapOn: { id: 'hub-play-online' }
-- assertVisible: { id: 'hub-online' }
-- tapOn: { id: 'hub-back' }
+- assertVisible: { id: 'online-page' }
+- tapOn: { id: 'online-back' }
 - tapOn: { id: 'hub-resume' }
 - assertVisible: 'E5, black stone'

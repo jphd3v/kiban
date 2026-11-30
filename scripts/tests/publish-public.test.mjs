@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 
 const script = resolve('scripts/publish-public.mjs');
 const AUTHOR = 'Owner <1+owner@users.noreply.github.com>';
+const temps = [];
+after(() => temps.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 /** A private repository with one commit of `files`. */
 function repo(files) {
   const dir = mkdtempSync(join(tmpdir(), 'publish-'));
+  temps.push(dir);
   const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'owner@example.com');
   git('config', 'user.name', 'Owner');
-  git('config', 'shoutan.publicAuthor', AUTHOR);
-  git('config', 'shoutan.privateTerms', 'Jane Q Owner, acme-corp');
+  git('config', 'kiban.publicAuthor', AUTHOR);
+  git('config', 'kiban.privateTerms', 'Jane Q Owner, acme-corp');
   for (const [path, text] of Object.entries({ 'package.json': '{"version":"1.0.0"}', ...files })) {
     mkdirSync(join(dir, path, '..'), { recursive: true });
     writeFileSync(join(dir, path), text);
@@ -66,6 +69,11 @@ describe('publishing the source', () => {
       assert.match(r.stderr, /Not published/);
       assert.equal(git('branch', '--list', 'public'), '');
     }
+  });
+
+  it('publishes the address Google Play’s pre-launch crawler types, which is public', () => {
+    const { dir } = repo({ 'src/a.ts': "const crawler = 'CrawlerRobo@gmail.com';\n" });
+    assert.equal(publish(dir, '--dry-run').status, 0);
   });
 
   it('an agent may run the dry run but not publish', () => {

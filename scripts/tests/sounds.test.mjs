@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { RATE, SOUNDS, writeSounds } from '../make-sounds.mjs';
 
 describe('sound effects', () => {
-  it('the committed files are exactly what make-sounds.mjs produces', () => {
+  it('the committed files are exactly what make-sounds.mjs produces', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'sounds-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
     writeSounds(dir);
     assert.deepEqual(readdirSync('assets/sounds').sort(), readdirSync(dir).sort());
     for (const f of readdirSync(dir)) {

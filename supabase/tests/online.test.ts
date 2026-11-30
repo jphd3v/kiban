@@ -10,16 +10,17 @@ import { randomUUID } from 'node:crypto';
 import { FinishedGame, readFinished } from '../../src/go/finished';
 import { broken, extended, newer, readable } from '../../src/go/__tests__/records';
 import { pointFromName } from '../../src/go/rules';
-import { ApiError, EventRow, GoApi } from '../../src/net/api';
-import { IntegrityProblem, MatchSync } from '../../src/net/match';
-import { GameEvent, OnlineGame, RULES_VERSION, seal, SealedEvent, startOnline, summary, Summary } from '../../src/online/log';
+import { ApiError } from '../../src/net/api';
+import { EventRow, GoApi } from '../../src/games/go/online/api';
+import { IntegrityProblem, MatchSync } from '../../src/games/go/online/match';
+import { GameEvent, OnlineGame, RULES_VERSION, seal, SealedEvent, startOnline, summary, Summary } from '../../src/games/go/online/log';
 
 const url = process.env.SUPABASE_URL!;
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY!;
 const secretKey = process.env.SUPABASE_SECRET_KEY!;
 const FAMILY = 'local-family';
-/** `public` for the local migrations, or `go` installed by scripts/schema-sql.mjs like the hosted project. */
-const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'public';
+const SCHEMA = process.env.SUPABASE_SCHEMA ?? 'shoutan_app';
+const GAME_SCHEMA = process.env.SUPABASE_GO_SCHEMA ?? 'shoutan_app_go';
 
 const clients: SupabaseClient[] = [];
 function client(key = publishableKey): SupabaseClient {
@@ -33,13 +34,14 @@ async function signedClient() {
   await emailSession(authAdmin, db);
   return db;
 }
-const phone = async () => new GoApi(await signedClient(), SCHEMA);
+const phone = async () => new GoApi(await signedClient(), SCHEMA, undefined, GAME_SCHEMA);
 /** A phone plus direct access to its client, for checking what the API never exposes. */
 async function rawPhone() {
   const db = await signedClient();
-  return { api: new GoApi(db, SCHEMA), db: db.schema(SCHEMA) };
+  return { api: new GoApi(db, SCHEMA, undefined, GAME_SCHEMA), db: db.schema(GAME_SCHEMA), shared: db.schema(SCHEMA) };
 }
-const admin = client(secretKey).schema(SCHEMA);
+const admin = client(secretKey).schema(GAME_SCHEMA);
+const sharedAdmin = client(secretKey).schema(SCHEMA);
 
 // Names are unique and the database keeps players between runs, so every name carries its own mark.
 const RUN = Date.now().toString(36).slice(-5);
@@ -161,7 +163,12 @@ describe('finished games', () => {
     const token = (await db.auth.getSession()).data.session!.access_token;
     const res = await fetch(`${url}/rest/v1/rpc/record_game`, {
       method: 'POST',
-      headers: { apikey: publishableKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Profile': SCHEMA },
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Content-Profile': GAME_SCHEMA,
+      },
       body: `{"p": ${json}, "version": "x"}`,
     });
     return `${res.status} ${await res.text()}`;
@@ -197,7 +204,7 @@ describe('finished games', () => {
 
   it('takes numbers only as JSON.stringify writes them', async () => {
     const db = await signedClient();
-    const api = new GoApi(db, SCHEMA);
+    const api = new GoApi(db, SCHEMA, undefined, GAME_SCHEMA);
     await api.register(named('Speller'), FAMILY);
     const text = JSON.stringify(botGame((await api.me())!.id));
     for (const [from, to] of [
@@ -360,8 +367,9 @@ describe('avatars', () => {
     const me = await player('Fox');
     const other = await player('Watcher');
     assert.equal((await me.api.me())?.avatar, null);
-    await me.api.setMyAvatar('🦊');
-    assert.partialDeepStrictEqual(await other.api.players([me.id]), [{ id: me.id, name: me.name, avatar: '🦊' }]);
+    const animal = `🦊${randomUUID().slice(0, 8)}`;
+    await me.api.setMyAvatar(animal);
+    assert.partialDeepStrictEqual(await other.api.players([me.id]), [{ id: me.id, name: me.name, avatar: animal }]);
     await me.api.setMyAvatar(null);
     assert.equal((await me.api.me())?.avatar, null);
     await rejects(me.api.setMyAvatar('x'.repeat(17)), 'bad_avatar');
@@ -369,6 +377,44 @@ describe('avatars', () => {
     const stranger = await phone();
     await stranger.signIn();
     await rejects(stranger.setMyAvatar('🐱'), 'not_a_player');
+  });
+  it('reserves animals from unseen members, releases them, and keeps existing shared choices', async () => {
+    const a = await player('Animal A');
+    const b = await player('Animal B');
+    const c = await player('Animal C');
+    const animal = `🦦${randomUUID().slice(0, 8)}`;
+    assert.equal((await sharedAdmin.from('players').update({ avatar: animal }).in('id', [a.id, b.id])).error, null);
+    await a.api.setMyAvatar(animal);
+    await b.api.setMyAvatar(animal);
+    assert.ok((await c.api.takenAvatars()).includes(animal));
+    await rejects(c.api.setMyAvatar(animal), 'avatar_taken');
+    await a.api.setMyAvatar(null);
+    await rejects(c.api.setMyAvatar(animal), 'avatar_taken');
+    await b.api.setMyAvatar(null);
+    await c.api.setMyAvatar(animal);
+    assert.ok(!(await c.api.takenAvatars()).includes(animal));
+    await c.api.setMyAvatar(null);
+    const stranger = await phone();
+    await rejects(stranger.takenAvatars(), 'not_a_player');
+  });
+
+  it('only one phone can claim a free animal, and a refused newcomer stays outside the family', async () => {
+    const a = await player('Claim A');
+    const b = await player('Claim B');
+    const animal = `🐬${randomUUID().slice(0, 8)}`;
+    const claims = await Promise.allSettled([a.api.setMyAvatar(animal), b.api.setMyAvatar(animal)]);
+    assert.equal(claims.filter((r) => r.status === 'fulfilled').length, 1);
+    const refusal = claims.find((r) => r.status === 'rejected');
+    assert.ok(refusal?.status === 'rejected' && refusal.reason instanceof ApiError && refusal.reason.code === 'avatar_taken');
+    const newcomer = await phone();
+    await rejects(newcomer.register(named('New animal'), FAMILY, animal), 'avatar_taken');
+    assert.equal(await newcomer.me(), null);
+    await newcomer.register(named('No animal'), FAMILY, null);
+    assert.equal((await newcomer.me())?.avatar, null);
+    await a.api.setMyAvatar(null);
+    await b.api.setMyAvatar(null);
+    await newcomer.setMyAvatar(animal);
+    await newcomer.setMyAvatar(null);
   });
 });
 
@@ -446,6 +492,24 @@ describe('lobby', () => {
       (await a.api.listGames(a.id)).some((g) => g.id === id),
       false,
     );
+  });
+
+  it('puts a game away for both players, and a move brings it back', async () => {
+    const a = await player('Anna');
+    const b = await player('Bertil');
+    const outsider = await player('Olga');
+    const id = await a.api.createGame(9, 'black');
+    await b.api.joinGame(id);
+    const putAt = async (p: { api: GoApi; id: string }) => (await p.api.listGames(p.id)).find((g) => g.id === id)?.put_away_at;
+    await rejects(outsider.api.putAwayGame(id, true), 'not_your_game');
+    await a.api.putAwayGame(id, true);
+    assert.ok(await putAt(b));
+    await b.api.putAwayGame(id, false);
+    assert.equal(await putAt(a), null);
+    await b.api.putAwayGame(id, true);
+    assert.ok(await putAt(a));
+    await send(a.api, id, fresh(id), { kind: 'play', color: 'black', point: pt('E5') });
+    assert.equal(await putAt(b), null);
   });
 
   it('a live game stays listed however many games were opened since', async () => {
@@ -749,11 +813,11 @@ describe('reports', () => {
         app_version: '1.0.0 (1)',
       },
     ]);
-    assert.deepEqual((await db.from('reports').select('*')).data ?? [], []);
-    const forged = await db.from('reports').insert({ kind: 'bug', message: 'x', status: 'released' });
+    assert.deepEqual((await db.schema(SCHEMA).from('reports').select('*')).data ?? [], []);
+    const forged = await db.schema(SCHEMA).from('reports').insert({ kind: 'bug', message: 'x', status: 'released' });
     assert.notEqual(forged.error, null);
 
-    const stored = await admin.from('reports').select('kind,message,occurrences,status,player_id').eq('fingerprint', fingerprint);
+    const stored = await sharedAdmin.from('reports').select('kind,message,occurrences,status,player_id').eq('fingerprint', fingerprint);
     assert.deepEqual(stored.data, [
       { kind: 'crash', message: 'TypeError: boom', occurrences: 3, status: 'new', player_id: await api.signIn() },
     ]);
@@ -763,7 +827,7 @@ describe('reports', () => {
     const stranger = await phone();
     const message = `stranger ${Date.now()}`;
     await assert.rejects(stranger.sendReports([{ kind: 'bug', message, details: {} }]), ApiError);
-    assert.deepEqual((await admin.from('reports').select('id').eq('message', message)).data, []);
+    assert.deepEqual((await sharedAdmin.from('reports').select('id').eq('message', message)).data, []);
   });
 
   const report = (i: number) => ({ kind: 'bug' as const, message: `flood ${i}`, details: {} });
@@ -775,21 +839,21 @@ describe('reports', () => {
   });
 
   it('the project takes a limited number of reports a day from everyone together', async () => {
-    const before = (await admin.from('settings').select('value').eq('key', 'reports_per_day').maybeSingle()).data;
-    assert.equal((await admin.from('settings').upsert({ key: 'reports_per_day', value: '0' })).error, null);
+    const before = (await sharedAdmin.from('settings').select('value').eq('key', 'reports_per_day').maybeSingle()).data;
+    assert.equal((await sharedAdmin.from('settings').upsert({ key: 'reports_per_day', value: '0' })).error, null);
     try {
       await rejects((await player('Capped')).api.sendReports([report(0)]), 'too_many_reports');
     } finally {
       await (before
-        ? admin.from('settings').upsert({ key: 'reports_per_day', value: before.value })
-        : admin.from('settings').delete().eq('key', 'reports_per_day'));
+        ? sharedAdmin.from('settings').upsert({ key: 'reports_per_day', value: before.value })
+        : sharedAdmin.from('settings').delete().eq('key', 'reports_per_day'));
     }
   });
 });
 
 describe('releases', () => {
   it('phones can see the latest published version', async () => {
-    const r = await admin.from('releases').upsert([
+    const r = await sharedAdmin.from('releases').upsert([
       { version_code: 1, version_name: '1.0.0', notes: '' },
       { version_code: 7, version_name: '1.1.0', notes: 'Online play' },
     ]);

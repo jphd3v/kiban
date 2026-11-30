@@ -1,5 +1,6 @@
 import { BOARD_SIZES, BOT_LEVELS, Action, isAiTurn, reduce, Session, Settings, startSession } from './session';
 import { maxHandicap, Move, setDead } from './rules';
+import type { Takeback } from './finished';
 import { BOT_NETS } from './rating';
 
 /** The current game as stored on the phone, so it survives Android stopping the app. */
@@ -23,6 +24,9 @@ export interface SavedGame {
   coached?: true;
   /** The player took a move back from the bot. */
   tookBack?: true;
+  /** As `GameMeta.moveTimes` and `takebacks`. */
+  moveTimes?: number[];
+  takebacks?: Takeback[];
 }
 
 /** A game's id, when its first move was made, and whether the Coach was on or a move was taken back, either of which leaves it unrated. */
@@ -31,6 +35,10 @@ export interface GameMeta {
   startedAt: string | null;
   coached?: true;
   tookBack?: true;
+  /** Milliseconds from the first move to each move; absent for a game begun before times were kept. */
+  moveTimes?: number[];
+  /** Every takeback made so far. */
+  takebacks?: Takeback[];
 }
 
 export const PASS = -1;
@@ -59,6 +67,8 @@ export function savedGame(s: Session, meta?: GameMeta): SavedGame | null {
           ...(meta.startedAt ? { startedAt: meta.startedAt } : {}),
           ...(meta.coached ? { coached: true as const } : {}),
           ...(meta.tookBack ? { tookBack: true as const } : {}),
+          ...(meta.moveTimes ? { moveTimes: meta.moveTimes } : {}),
+          ...(meta.takebacks?.length ? { takebacks: meta.takebacks } : {}),
         }
       : {}),
   };
@@ -73,7 +83,41 @@ export function savedMeta(x: unknown): GameMeta | null {
     startedAt: typeof saved.startedAt === 'string' && !Number.isNaN(Date.parse(saved.startedAt)) ? saved.startedAt : null,
     ...(saved.coached === true ? { coached: true as const } : {}),
     ...(saved.tookBack === true ? { tookBack: true as const } : {}),
+    ...(isTimes(saved.moveTimes) ? { moveTimes: saved.moveTimes } : {}),
+    ...(Array.isArray(saved.takebacks) && saved.takebacks.every(isTakeback) ? { takebacks: saved.takebacks } : {}),
   };
+}
+
+const isTimes = (x: unknown): x is number[] => Array.isArray(x) && x.every((t) => Number.isFinite(t) && t >= 0);
+const isTakeback = (x: unknown): x is Takeback => {
+  const t = x as Partial<Takeback> | null;
+  return (
+    !!t &&
+    Number.isInteger(t.from) &&
+    Array.isArray(t.moves) &&
+    t.moves.every(Number.isInteger) &&
+    (t.times === undefined || isTimes(t.times))
+  );
+};
+
+/** What the owner's own bot had to learn from when its game began: the owner's moves it took, from how many of their games, of how many they had. */
+export interface OwnLearned {
+  decisions: number;
+  games: number;
+  available: number;
+}
+
+/** Whether a kept value is such a count; the numbers are bounded so both sides read them alike. */
+export function isLearned(x: unknown): x is OwnLearned {
+  if (typeof x !== 'object' || x === null) return false;
+  const l = x as Record<string, unknown>;
+  const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1e6;
+  return (
+    Object.keys(l).every((k) => k === 'decisions' || k === 'games' || k === 'available') &&
+    count(l.decisions) &&
+    count(l.games) &&
+    count(l.available)
+  );
 }
 
 function validSettings(x: unknown): x is Settings {
@@ -87,7 +131,10 @@ function validSettings(x: unknown): x is Settings {
     s.handicap! >= 0 &&
     s.handicap! <= maxHandicap(s.size!) &&
     (s.bot === undefined || BOT_LEVELS.includes(s.bot)) &&
-    (s.botNet === undefined || BOT_NETS.includes(s.botNet))
+    (s.botNet === undefined || BOT_NETS.includes(s.botNet)) &&
+    (s.botModel === undefined || s.botModel === 'own') &&
+    (s.botSteady === undefined || (s.botSteady === true && s.botModel === 'own')) &&
+    (s.botLearned === undefined || (isLearned(s.botLearned) && s.botModel === 'own'))
   );
 }
 

@@ -183,12 +183,12 @@ describe('decide', () => {
     });
   });
 
-  it('resigns only late in a game it is far behind in', () => {
+  it('passes rather than resigns, and only late in a game it is far behind in', () => {
     const lost = outputs(9, { 0: 5 }, -20, [-20, 5, -20], -30);
     const early = newGame(9);
     expect(decide(early, read(9, lost)).kind).toBe('play');
     const late = { ...early, moves: Array.from({ length: 41 }, () => ({ color: 'black' as const, kind: 'pass' as const })) };
-    expect(decide(late, read(9, lost)).kind).toBe('resign');
+    expect(decide(late, read(9, lost)).kind).toBe('pass');
     // Behind, but not by enough to give up against a beginner.
     expect(decide(late, read(9, outputs(9, { 0: 5 }, -20, [-20, 5, -20], -5))).kind).toBe('play');
   });

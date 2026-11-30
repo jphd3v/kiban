@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+---
+# A new player in Kiban: a name and an animal, then the Games screen. The level is Go's own
+# question, asked when Go first opens, so the welcome has none.
+- launchApp:
+    clearState: true
+- tapOn: { id: 'welcome-new' }
+- tapOn: { id: 'welcome-name' }
+- inputText: ${FIRST_NAME}
+# Not hideKeyboard: on Android it presses back, which steps the welcome back.
+- scrollUntilVisible:
+    element: { id: 'welcome-next' }
+    direction: DOWN
+- tapOn: { id: 'welcome-next' }
+- tapOn: { id: 'welcome-done' }
+- assertVisible: { id: 'games-gomoku' }

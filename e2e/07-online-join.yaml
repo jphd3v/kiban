@@ -9,19 +9,12 @@ appId: ${APP_ID}
 - inputText: ${FIRST_NAME}
 # Not hideKeyboard: on Android it presses back, which steps the welcome back.
 - scrollUntilVisible:
-    element: { id: 'welcome-level-beginner' }
-    direction: DOWN
-- tapOn: { id: 'welcome-level-beginner' }
-- scrollUntilVisible:
-    element: { id: 'welcome-avatar-5' }
-    direction: DOWN
-- tapOn: { id: 'welcome-avatar-5' }
-- scrollUntilVisible:
     element: { id: 'welcome-next' }
     direction: DOWN
 - tapOn: { id: 'welcome-next' }
 # Family sign-in is offered next, and passed by here.
 - tapOn: { id: 'welcome-done' }
+- runFlow: { file: common/open-go.yaml, env: { LEVEL: 'beginner' } }
 # The level starts some of the Guide's helps; the flows are written for a plain board.
 - runFlow: common/helps-off.yaml
 # Play online asks for an email sign-in first, then the family code; the player joins under the welcome's name.
@@ -30,42 +23,46 @@ appId: ${APP_ID}
     direction: DOWN
 - tapOn: { id: 'hub-play-online' }
 - runFlow: common/sign-in.yaml
-- tapOn: { id: 'family-code' }
+- tapOn: { id: 'hub-family-code' }
 - inputText: 'not-the-code'
-- tapOn: { id: 'register' }
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
 - extendedWaitUntil:
-    visible: 'That family code did not match[.] Please try again[.]'
+    visible: { id: 'hub-family-error' }
     timeout: 20000
-- tapOn: { id: 'family-code' }
+- tapOn: { id: 'hub-family-code' }
 - eraseText: 20
 - inputText: 'local-family'
-- tapOn: { id: 'register' }
+- scrollUntilVisible:
+    element: { id: 'hub-join' }
+    direction: DOWN
+- tapOn: { id: 'hub-join' }
 - extendedWaitUntil:
-    visible: 'Playing as ${FIRST_NAME}'
+    notVisible: { id: 'hub-family-code' }
     timeout: 20000
-# The name is changed in Profile, and the family sees the new one.
-- tapOn: { id: 'hub-back' }
-- tapOn: { id: 'hub-profile' }
+# The name is changed in the profile, on the Games screen, and the family sees the new one.
+- tapOn: { id: 'online-back' }
+- tapOn: { id: 'hub-games' }
+- tapOn: { id: 'games-profile' }
 # Tapped at its end, so the cursor is after the whole name.
 - tapOn: { id: 'hub-player-name', point: '95%,50%' }
 - eraseText: 30
 - inputText: ${PLAYER_NAME}
 - tapOn: { id: 'hub-back' }
+- tapOn: { id: 'games-go' }
 - scrollUntilVisible:
     element: { id: 'hub-play-online' }
     direction: DOWN
 - tapOn: { id: 'hub-play-online' }
-- extendedWaitUntil:
-    visible: 'Playing as ${PLAYER_NAME}'
-    timeout: 20000
-- tapOn: { id: 'refresh-lobby' }
+# The opponent's game, open to anyone, is on the Online page.
 - scrollUntilVisible:
-    element: { id: 'join-${GAME_ID}' }
+    element: { id: 'online-join-${GAME_ID}' }
     direction: DOWN
-    # Past every family member in the lobby, however many a database holds.
+    # Past every family member, however many a database holds.
     timeout: 60000
-- assertVisible: { id: 'join-${GAME_ID}', text: 'Join game' }
-- tapOn: { id: 'join-${GAME_ID}' }
+- tapOn: { id: 'online-join-${GAME_ID}' }
 - extendedWaitUntil:
     visible: { id: 'player-black', text: 'E2E opponent.*' }
     timeout: 20000
@@ -83,16 +80,16 @@ appId: ${APP_ID}
 - assertVisible: 'J9, empty'
 - assertVisible: 'J8, white stone'
 - takeScreenshot: online-capture
-# The game's New game opens Play online, where the game waits.
+# The game's New game leads to Play online, where the game waits.
 - tapOn: { id: 'options' }
 - tapOn: { id: 'new-game' }
+- tapOn: { id: 'hub-play-online' }
 - scrollUntilVisible:
-    element: { id: 'join-${GAME_ID}' }
+    element: { id: 'online-row-${GAME_ID}' }
     direction: DOWN
-    # Past every family member in the lobby, however many a database holds.
+    # Past every family member, however many a database holds.
     timeout: 60000
-- assertVisible: { id: 'join-${GAME_ID}', text: 'Open game' }
-- tapOn: { id: 'join-${GAME_ID}' }
+- tapOn: { id: 'online-row-${GAME_ID}' }
 - extendedWaitUntil:
     visible: 'J8, white stone'
     timeout: 20000
