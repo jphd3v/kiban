@@ -36,6 +36,7 @@ const BOT_DELAY_MS = 500;
 interface Session<C extends string, G> {
   saved: Saved<C>;
   game: G;
+  replyDelay?: number;
 }
 
 const reportOnline = (e: unknown, where: string) => reporter.captureError(e, 'error', where);
@@ -130,7 +131,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   };
   /** The game on this phone after a move, keeping its record when that move ended it. */
   const update = (prev: Session<C, G>, game: G) => {
-    const next = { saved: played(prev.saved, game.moves), game };
+    const next = { saved: played(prev.saved, game.moves), game, replyDelay: def.botDelay?.(game, prev.game) };
     def.save(next.saved);
     if (!prev.game.result && game.result) keep(next.saved, game);
     setSession(next);
@@ -182,7 +183,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   useEffect(() => {
     if (onlineId || review || !session || choosing || !botsTurn(session)) return;
     const own = learn && ownOn && session.saved.model === 'own' ? ownModel() : null;
-    const wait = def.botDelay?.(session.game) ?? BOT_DELAY_MS;
+    const wait = session.replyDelay ?? def.botDelay?.(session.game) ?? BOT_DELAY_MS;
     const delay = own?.thinkMs && ownOpts?.paced ? Math.min(MAX_OWN_DELAY, Math.max(wait, own.thinkMs)) : wait;
     const timer = setTimeout(() => {
       const seed = session.saved.seed + session.game.moves.length;

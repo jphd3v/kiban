@@ -118,7 +118,7 @@ export interface SeatedGame<C extends string, T, G extends SeatedState<C>, Row e
   /** How the player's own bot learns this game from their kept games; absent while it can't. */
   learn?: Learnable<T, G>;
   /** How long the bot seems to think before a move. */
-  botDelay?: (game: G) => number;
+  botDelay?: (game: G, before?: G) => number;
   sound: (before: G, after: G, turn: T) => SoundName;
   words: {
     title: () => string;

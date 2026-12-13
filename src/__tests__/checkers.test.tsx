@@ -78,6 +78,8 @@ describe('Checkers', () => {
     expect(label(14)).toBe('14, empty');
     await square(15);
     expect(label(15)).toBe('15, black piece');
+    expect(screen.getByTestId('move-motion', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('move-jump', { includeHiddenElements: true })).toBeNull();
     expect(label(11)).toBe('11, empty');
     expect(card('white')).toBe('White, to play, taken: 0');
     // White's piece answers now; Black's no longer does.
@@ -92,6 +94,7 @@ describe('Checkers', () => {
     expect(label(22)).toBe('22, black piece');
     expect(label(18)).toBe('18, empty');
     expect(card('black')).toBe('Black, taken: 1');
+    expect(screen.getByTestId('move-jump', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('builds a jump square by square, and starts over on a tap of the piece', async () => {

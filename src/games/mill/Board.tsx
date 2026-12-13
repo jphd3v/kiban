@@ -168,7 +168,7 @@ export const Board = memo(function Board({
           >
             {color && (
               <View style={[styles.piece, motion.hidden.includes(p) && styles.hidden]}>
-                <SetDown play={p === marks.last && !motion.still} size={pieceSize}>
+                <SetDown play={p === marks.last && marks.moved?.length === 1 && !motion.still} size={pieceSize}>
                   <PieceView color={color} size={pieceSize} last={p === marks.last} mill={mill.has(p)} />
                 </SetDown>
               </View>

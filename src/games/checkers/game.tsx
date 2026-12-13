@@ -1,5 +1,6 @@
 /** Checkers as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
+import { jumpBotDelay } from '../../ui/useMoveMotion';
 import { language, t } from '../../ui/i18n';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
@@ -65,10 +66,10 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   bot: botTurnAt,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
-  // Let each jump land before the bot replies.
+  // Let the last jumped piece reach the tally before the bot replies.
   botDelay: (game) => {
     const move = game.moves.at(-1);
-    return move && 'path' in move ? 560 + 320 * (move.path.length - 2) : 500;
+    return move && 'path' in move ? jumpBotDelay(jumped(move.path).length) : 500;
   },
   sound: (_, after, turn) => (after.result && after.result.winner !== null ? 'win' : jumped(turn.path).length > 0 ? 'capture' : 'stone'),
   words: {

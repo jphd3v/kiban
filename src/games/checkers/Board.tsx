@@ -7,7 +7,7 @@ import { phrase, t, type Language } from '../../ui/i18n';
 import { colors } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
 import { PieceView } from './PieceView';
-import { EMPTY, KING, SQUARES, colOf, colorOf, kindOf, rowOf, squareName, type Color, type Piece } from './rules/rules';
+import { EMPTY, KING, SQUARES, colOf, colorOf, jumped, kindOf, rowOf, squareName, type Color, type Piece } from './rules/rules';
 
 /** What the board marks besides the pieces. */
 export interface BoardMarks {
@@ -91,9 +91,9 @@ export const Board = memo(function Board({
     cell: (s) => ({ x: placeOf(s).column * step, y: placeOf(s).row * step }),
     size: step,
     draw,
-    jumps: true,
+    jumps: jumped(marks.last).length > 0,
   });
-  const jumped = new Set(marks.jumped);
+  const crossed = new Set(marks.jumped);
   const mustJump = new Set(marks.mustJump);
   const squares = [...Array(SQUARES).keys()];
 
@@ -139,7 +139,7 @@ export const Board = memo(function Board({
             )}
             {piece !== EMPTY && (
               <View style={[styles.piece, motion.hidden.includes(s) && styles.hidden]}>
-                <PieceView piece={piece} size={step} turned={turned === colorOf(piece)} dim={jumped.has(s)} />
+                <PieceView piece={piece} size={step} turned={turned === colorOf(piece)} dim={crossed.has(s)} />
               </View>
             )}
             {targets.has(s) && <MoveTarget step={step} />}

@@ -1,7 +1,7 @@
 /** Chess as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
-import { MAX_GLIDE_MS } from '../../ui/useMoveMotion';
+import { glideBotDelay } from '../../ui/useMoveMotion';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
@@ -49,7 +49,7 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   colors: SEATS,
   rules: { version: RULES_VERSION, newGame, play, replay, resign, toText: toFen },
   bot: botTurnAt,
-  botDelay: () => MAX_GLIDE_MS + 200,
+  botDelay: glideBotDelay,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
   /** A win's sound at the end, a capture's when a piece is taken, else a piece set down. */

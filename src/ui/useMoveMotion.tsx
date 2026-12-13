@@ -4,11 +4,9 @@ import { useReduceMotion } from './motion';
 import { CaptureTally } from './SeatCard';
 
 /** Longer moves take longer, up to the point where they would hold up the next turn. */
-export const MAX_GLIDE_MS = 640;
-const STEP_MS = 185;
-const SQUARE_MS = 43;
-const MAX_STEP_MS = 405;
-const TAKE_MS = 390;
+const MAX_GLIDE_MS = 640;
+const MAX_TAKE_MS = 660;
+const JUMP_MS = 360;
 /** How far ahead of the mover's arrival, in steps, a piece it lands on starts to leave. */
 const LEAD = 0.3;
 /** A board change that touches more squares than this is not one move (a new game, another game loaded). */
@@ -33,6 +31,23 @@ function between(p: { x: number; y: number }, a: { x: number; y: number }, b: { 
   const dot = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
   const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
   return dot > 1e-6 && dot < length - 1e-6;
+}
+
+/** A piece crossing the whole board needs longer to reach the player's card. */
+export function captureDuration(squares: number) {
+  return Math.min(MAX_TAKE_MS, 530 + 16 * squares);
+}
+
+type Position = { board: readonly number[] };
+
+/** A capture starts before the glide ends, or at the landing for en passant. */
+export function glideBotDelay(game: Position, before?: Position) {
+  const capture = before && game.board.filter(Boolean).length < before.board.filter(Boolean).length;
+  return capture ? 540 + MAX_TAKE_MS : MAX_GLIDE_MS + 200;
+}
+
+export function jumpBotDelay(jumps: number) {
+  return jumps ? (jumps - 0.5) * JUMP_MS + MAX_TAKE_MS + 50 : 560;
 }
 
 /** Distance to carry the whole piece beyond the nearer side of the board. */
@@ -105,9 +120,9 @@ export function useMoveMotion<P>(p: {
   size: number;
   /** Draws a moving or taken piece in a square-sized box, as the board does. */
   draw: (piece: P) => ReactNode;
-  /** A straight slide at constant size, as in chess and xiangqi. */
+  /** The longer, deliberate slide of chess and xiangqi. */
   glide?: boolean;
-  /** Whether a piece takes the pieces it jumps over (checkers), rather than where it lands. */
+  /** A turn that jumps over pieces in checkers. */
   jumps?: boolean;
   /** A removal chosen separately after the mover has already landed. */
   removed?: number;
@@ -119,7 +134,7 @@ export function useMoveMotion<P>(p: {
   const { size, glide } = p;
   const move = p.path?.join(' ') ?? '';
   const [seen, setSeen] = useState({ board: p.board, move, removed: p.removed });
-  const [motion, setMotion] = useState<(Motion<P> & { progress: Animated.Value; exits: Animated.Value[] }) | null>(null);
+  const [motion, setMotion] = useState<(Motion<P> & { jumping: boolean; progress: Animated.Value; exits: Animated.Value[] }) | null>(null);
   if (seen.board !== p.board || seen.move !== move || seen.removed !== p.removed) {
     setSeen({ board: p.board, move, removed: p.removed });
     // Choosing the victim of a mill changes only its point. The stone that closed the mill is already in place.
@@ -133,7 +148,9 @@ export function useMoveMotion<P>(p: {
           ? null
           : motionOf(seen.board, p.board, path, { empty: p.empty, side: p.side, cell: p.cell, jumps: !!p.jumps });
       setTarget(null);
-      setMotion(next && { ...next, progress: new Animated.Value(0), exits: next.taken.map(() => new Animated.Value(0)) });
+      setMotion(
+        next && { ...next, jumping: !!p.jumps, progress: new Animated.Value(0), exits: next.taken.map(() => new Animated.Value(0)) },
+      );
     }
   }
 
@@ -144,32 +161,36 @@ export function useMoveMotion<P>(p: {
       return;
     }
     // Both rectangles include the far player's rotation. Measure once before the first piece leaves.
+    let destination: { x: number; y: number } | null = null;
     if (motion.taken.length) {
       const count = tally?.current?.getBoundingClientRect?.();
       const board = layerRef.current?.getBoundingClientRect?.();
-      if (count && board) setTarget({ x: count.x + (count.width - size) / 2 - board.x, y: count.y + (count.height - size) / 2 - board.y });
+      if (count && board) {
+        destination = { x: count.x + (count.width - size) / 2 - board.x, y: count.y + (count.height - size) / 2 - board.y };
+        setTarget(destination);
+      }
     }
     const times = [0];
     const travel = motion.path.slice(1).map((q, i) => {
       const a = motion.path[i];
       const squares = Math.hypot(q.x - a.x, q.y - a.y) / size;
-      const duration = glide ? Math.min(MAX_GLIDE_MS, 425 + 40 * squares) : Math.min(MAX_STEP_MS, STEP_MS + SQUARE_MS * squares);
+      const duration = glide ? Math.min(MAX_GLIDE_MS, 425 + 40 * squares) : motion.jumping ? JUMP_MS : Math.min(455, 300 + 33 * squares);
       times.push(times[i] + duration);
       return Animated.timing(motion.progress, {
         toValue: i + 1,
         duration,
-        easing: glide ? Easing.bezier(0.42, 0, 0.25, 1) : Easing.inOut(Easing.quad),
+        easing: motion.jumping ? Easing.inOut(Easing.quad) : Easing.bezier(0.42, 0, 0.25, 1),
         useNativeDriver: true,
       });
     });
-    const exits = motion.taken.map(({ after }, i) => {
+    const exits = motion.taken.map(({ at, after }, i) => {
       const step = Math.floor(after);
       const delay = times[step] + (after - step) * ((times[step + 1] ?? times[step]) - times[step]);
       return Animated.timing(motion.exits[i], {
         toValue: 1,
         delay,
-        duration: TAKE_MS,
-        easing: Easing.bezier(0.32, 0, 0.62, 1),
+        duration: destination ? captureDuration(Math.hypot(destination.x - at.x, destination.y - at.y) / size) : 450,
+        easing: Easing.bezier(0.32, 0.04, 0.45, 1),
         useNativeDriver: true,
       });
     });
@@ -191,14 +212,12 @@ export function useMoveMotion<P>(p: {
           outputRange: motion.path.map((q) => q[axis]),
           extrapolate: 'clamp',
         });
-  // A jumping piece arcs over each piece it jumps; any other is raised, carried level and lowered.
-  const rise = p.jumps ? [0, 0.5] : [0, 0.22, 0.78];
   const lift =
-    !glide &&
+    motion.jumping &&
     steps > 0 &&
     progress.interpolate({
-      inputRange: [...Array.from({ length: steps }, (_, i) => rise.map((r) => i + r)).flat(), steps],
-      outputRange: [...Array.from({ length: steps }, () => rise.map((_, j) => (j ? 1 : 0))).flat(), 0],
+      inputRange: Array.from({ length: 4 * steps + 1 }, (_, i) => i / 4),
+      outputRange: Array.from({ length: 4 * steps + 1 }, (_, i) => [0, 0.72, 1, 0.72][i % 4]),
       extrapolate: 'clamp',
     });
   const layer = (
@@ -213,14 +232,14 @@ export function useMoveMotion<P>(p: {
       {motion.taken.map(({ at, piece }, i) => {
         const exit = motion.exits[i];
         const translateX = Animated.multiply(exit, target ? target.x - at.x : captureExit(at.x, p.width, size));
-        const arc = at.y < size / 2 ? 1 : -1;
-        const dy = target ? target.y - at.y : arc * size * 0.25;
+        const arc = !target && at.y < size / 2 ? size * 0.4 : -size * 0.4;
+        const dy = target ? target.y - at.y : arc * 0.6;
         const translateY = exit.interpolate({
-          inputRange: [0, 0.3, 1],
-          outputRange: [0, target ? dy * 0.3 - size * 0.38 : arc * size * 0.48, dy],
+          inputRange: [0, 0.25, 0.5, 0.75, 1],
+          outputRange: [0, dy * 0.25 + arc * 0.75, dy * 0.5 + arc, dy * 0.75 + arc * 0.75, dy],
         });
-        const scale = exit.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.05, target ? 0.28 : 0.72] });
-        const opacity = target ? exit.interpolate({ inputRange: [0, 0.98, 1], outputRange: [1, 1, 0] }) : 1;
+        const scale = exit.interpolate({ inputRange: [0, 0.2, 0.55, 1], outputRange: [1, 1.04, 0.88, target ? 0.3 : 0.72] });
+        const opacity = target ? exit.interpolate({ inputRange: [0, 0.96, 1], outputRange: [1, 1, 0] }) : 1;
         return (
           <Animated.View
             key={i}
@@ -259,15 +278,15 @@ export function useMoveMotion<P>(p: {
           <Animated.View style={[styles.cell, box, { transform: [{ translateX: along('x') }, { translateY: along('y') }] }]}>
             {lift ? (
               <>
-                <Animated.View style={[styles.shadow, { opacity: lift, borderRadius: size }]} />
+                <Animated.View testID="move-jump" style={[styles.shadow, { opacity: lift, borderRadius: size }]} />
                 <Animated.View
                   style={[
                     styles.cell,
                     box,
                     {
                       transform: [
-                        { translateY: Animated.multiply(lift, -size * (p.jumps ? 0.22 : 0.1)) },
-                        { scale: Animated.add(1, Animated.multiply(lift, 0.08)) },
+                        { translateY: Animated.multiply(lift, -size * 0.14) },
+                        { scale: Animated.add(1, Animated.multiply(lift, 0.05)) },
                       ],
                     },
                   ]}

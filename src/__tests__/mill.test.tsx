@@ -130,6 +130,8 @@ describe('Mill', () => {
     await point('b4');
     await point('c4');
     expect(label('c4')).toBe('c4, white piece');
+    expect(screen.getByTestId('move-motion', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('move-jump', { includeHiddenElements: true })).toBeNull();
     expect(label('b4')).toBe('b4, empty');
     expect(card('black')).toBe('Black, to play, pieces: 9');
   });
