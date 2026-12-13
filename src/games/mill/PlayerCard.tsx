@@ -1,5 +1,5 @@
 import { SeatCard } from '../../ui/SeatCard';
-import { Stone } from '../../ui/Stone';
+import { PieceView } from './PieceView';
 import type { Color } from './rules/rules';
 
 /**
@@ -19,5 +19,7 @@ export function PlayerCard({
   /** Pieces to place, or pieces on the board. */
   detail: string;
 }) {
-  return <SeatCard {...card} testID={`mill-player-${color}`} piece={(size) => <Stone color={color} size={size === 'large' ? 28 : 16} />} />;
+  return (
+    <SeatCard {...card} testID={`mill-player-${color}`} piece={(size) => <PieceView color={color} size={size === 'large' ? 32 : 18} />} />
+  );
 }

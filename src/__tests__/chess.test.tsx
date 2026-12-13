@@ -276,6 +276,25 @@ describe('Chess online', () => {
     }
   });
 
+  it('finishes carrying the piece to the player when the opponent resigns immediately', async () => {
+    const id = fake.open(ME, 'white', PEER);
+    fake.join(PEER, id);
+    await openLater(id);
+    await settle();
+    await square('e2');
+    await square('e4');
+    await settle();
+    await act(async () => fake.move(PEER, id, 2, { from: S('d7'), to: S('d5') }));
+    await settle();
+    await square('e4');
+    await square('d5');
+    await settle();
+    expect(within(screen.getByTestId('chess-bottom-player')).getByTestId('capture-tally')).toHaveTextContent('taken: 1');
+    await act(async () => fake.resignAs(PEER, id, 4));
+    await settle();
+    expect(screen.getByTestId('move-motion', { includeHiddenElements: true })).toBeTruthy();
+  });
+
   it('shows a quick reply from the right position when it arrives during a replay', async () => {
     const id = fake.open(ME, 'white', PEER);
     fake.join(PEER, id);

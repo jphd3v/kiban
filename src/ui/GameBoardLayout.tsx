@@ -5,6 +5,7 @@ import { Button, IconButton } from './Buttons';
 import { t } from './i18n';
 import { LastMove } from './LastMove';
 import { MenuFooter, TextLink } from './Menu';
+import { CaptureTally } from './SeatCard';
 import { colors, fonts } from './theme';
 import type { LookBack } from './useLookBack';
 
@@ -71,6 +72,7 @@ export function GameBoardLayout({
   children: ReactNode;
 }) {
   const back = useRef(onBack);
+  const tally = useRef<Text>(null);
   back.current = onBack;
   const handlesBack = !!onBack;
   useEffect(() => {
@@ -136,7 +138,7 @@ export function GameBoardLayout({
         )}
         {!choices && (
           <View style={[styles.end, facing && styles.flipped]} testID={`${id}-top-player`}>
-            {top}
+            <CaptureTally value={lastMove?.top ? tally : null}>{top}</CaptureTally>
             {lastMove?.top && move}
             {presence && (
               <View style={styles.presence} accessible accessibilityLabel={presence} testID={`${id}-presence`}>
@@ -158,7 +160,7 @@ export function GameBoardLayout({
         )}
         <View style={styles.boardSlot}>
           <View style={[styles.board, !!choices && styles.dimBoard]}>
-            {children}
+            <CaptureTally value={tally}>{children}</CaptureTally>
             {earlier && <View pointerEvents="none" style={styles.lookingBack} testID={`${id}-looking-back`} />}
           </View>
         </View>
@@ -169,7 +171,7 @@ export function GameBoardLayout({
         )}
         {!choices && (
           <View style={styles.end} testID={`${id}-bottom-player`}>
-            {bottom}
+            <CaptureTally value={lastMove && !lastMove.top ? tally : null}>{bottom}</CaptureTally>
             {!lastMove?.top && move}
             {facing && options}
           </View>

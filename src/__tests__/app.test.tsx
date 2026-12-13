@@ -9,6 +9,7 @@ import { evaluateNet } from '../../modules/go-net';
 import { pointFromName } from '../go/rules';
 import { GoScreen } from '../games/go/GoScreen';
 import { useIdentity } from '../screens/useIdentity';
+import { SeatCard } from '../ui/SeatCard';
 import { GameBoardLayout } from '../ui/GameBoardLayout';
 
 // The bot's network: in tests, one that always favours C3, then D4.
@@ -1971,13 +1972,16 @@ describe('options and profile', () => {
 });
 
 it('places the players around the board and the guidance at the current face-to-face end', async () => {
+  const card = (name: string) => (
+    <SeatCard testID={name} name={name} avatar={null} piece={() => null} active={false} detail="taken: 1" tally />
+  );
   const view = await render(
     <GameBoardLayout
       id="table"
       facing
       topTurn
-      top={<Text>Top</Text>}
-      bottom={<Text>Bottom</Text>}
+      top={card('Top')}
+      bottom={card('Bottom')}
       lastMove={{ top: false, text: 'a2 → a4' }}
       options={null}
       farOptions={null}
@@ -1989,6 +1993,7 @@ it('places the players around the board and the guidance at the current face-to-
       <Text>Board</Text>
     </GameBoardLayout>,
   );
+  expect(within(screen.getByTestId('table-bottom-player')).getByTestId('capture-tally')).toBeTruthy();
   expect(within(screen.getByTestId('table-top-player')).getByText('Top')).toBeTruthy();
   expect(within(screen.getByTestId('table-bottom-player')).getByText('Bottom')).toBeTruthy();
   expect(within(screen.getByTestId('table-bottom-player')).getByLabelText('Last move, a2 → a4')).toBeTruthy();
@@ -2005,8 +2010,9 @@ it('places the players around the board and the guidance at the current face-to-
       id="table"
       facing
       topTurn={false}
-      top={<Text>Top</Text>}
-      bottom={<Text>Bottom</Text>}
+      lastMove={{ top: true, text: 'd7 → d5' }}
+      top={card('Top')}
+      bottom={card('Bottom')}
       options={null}
       farOptions={null}
       notice="Choose a piece"
@@ -2017,6 +2023,8 @@ it('places the players around the board and the guidance at the current face-to-
       <Text>Board</Text>
     </GameBoardLayout>,
   );
+  expect(within(screen.getByTestId('table-top-player')).getByTestId('capture-tally')).toBeTruthy();
+  expect(within(screen.getByTestId('table-bottom-player')).queryByTestId('capture-tally')).toBeNull();
   expect(within(screen.getByTestId('table-near-status')).getByTestId('table-status')).toBeTruthy();
   expect(StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).height).toBe(farHeight);
   expect(StyleSheet.flatten(screen.getByTestId('table-near-status').props.style).height).toBe(nearHeight);

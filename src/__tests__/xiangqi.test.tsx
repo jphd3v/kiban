@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { pictureSvg } from '../games/xiangqi/pieces';
 import type { GameScreenProps } from '../games/types';
 import { playIccs } from '../games/xiangqi/rules/__tests__/helpers';
@@ -52,6 +52,10 @@ describe('Xiangqi', () => {
     expect(card('red')).toBe('Red, to play, taken: 0');
     expect(status()).toBe('Tap a piece, then a marked point.');
     expect(label('e0')).toBe('e0, red general');
+    const corner = within(screen.getByTestId('pt-a0'));
+    expect(corner.getByText('a')).toBeTruthy();
+    expect(corner.getByText('0')).toBeTruthy();
+    expect(within(screen.getByTestId('pt-e9')).getByText('e')).toBeTruthy();
     await point('h2');
     expect(screen.getByTestId('pt-h2').props.accessibilityState).toEqual({ selected: true });
     expect(label('e2')).toBe('e2, empty, can move here');
@@ -73,6 +77,7 @@ describe('Xiangqi', () => {
     await point('e6');
     expect(label('e6')).toBe('e6, red cannon');
     expect(card('red')).toBe('Red, taken: 1');
+    expect(within(screen.getByTestId('xiangqi-bottom-player')).getByTestId('capture-tally')).toHaveTextContent('taken: 1');
   });
 
   it('shows check on the general and in the status line', async () => {
@@ -211,6 +216,10 @@ describe('Xiangqi online', () => {
     // Black at the bottom: John plays Black.
     expect(card('black')).toBe('John Doe, taken: 0');
     expect(top('e9')).toBeGreaterThan(top('e0'));
+    const corner = within(screen.getByTestId('pt-i9'));
+    expect(corner.getByText('i')).toBeTruthy();
+    expect(corner.getByText('9')).toBeTruthy();
+    expect(within(screen.getByTestId('pt-e0')).queryByText('e')).toBeNull();
     await act(async () => fake.move(PEER, id, 1, { from: P('h2'), to: P('e2') }));
     await settle();
     expect(label('e2')).toBe('e2, red cannon');

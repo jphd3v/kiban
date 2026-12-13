@@ -1,11 +1,11 @@
 import { memo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { MoveTarget } from '../../ui/MoveTarget';
 import { Wood } from '../../ui/Wood';
 import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
-import { colors } from '../../ui/theme';
+import { colors, fonts } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
 import { PieceView } from './PieceView';
 import type { PieceStyle } from './prefs';
@@ -83,15 +83,19 @@ export const Board = memo(function Board({
   language: Language;
   onTap: (point: number) => void;
 }) {
-  const step = width / 9;
-  const height = step * 10;
+  const margin = width * 0.035;
+  const step = (width - 2 * margin) / 9;
+  const height = width + step;
+  const coord = { fontSize: margin * 0.74, lineHeight: margin, height: margin };
+  const edge = -margin * 0.88;
   /** A point's column and row on screen, from the top left. */
   const placeOf = (p: number) => {
     const column = fileOf(p);
     const row = 9 - rankOf(p);
     return flipped ? { column: 8 - column, row: 9 - row } : { column, row };
   };
-  const at = (i: number) => step * (i + 0.5);
+  const start = (i: number) => margin + i * step;
+  const at = (i: number) => start(i) + step / 2;
 
   const boardRef = useRef<View>(null);
   const page = useRef({ x: 0, y: 0 });
@@ -100,9 +104,12 @@ export const Board = memo(function Board({
       page.current = { x: px, y: py };
     });
   const pointAt = (pageX: number, pageY: number): number | null => {
-    const column = Math.floor((pageX - page.current.x) / step);
-    const row = Math.floor((pageY - page.current.y) / step);
-    if (column < 0 || column > 8 || row < 0 || row > 9) return null;
+    const x = pageX - page.current.x;
+    const y = pageY - page.current.y;
+    if (x < 0 || x >= width || y < 0 || y >= height) return null;
+    // The margins belong to the outer points, so an edge piece is still easy to tap.
+    const column = Math.max(0, Math.min(8, Math.floor((x - margin) / step)));
+    const row = Math.max(0, Math.min(9, Math.floor((y - margin) / step)));
     return flipped ? row * 9 + (8 - column) : (9 - row) * 9 + column;
   };
 
@@ -115,7 +122,7 @@ export const Board = memo(function Board({
     glide: true,
     empty: EMPTY,
     side: colorOf,
-    cell: (p) => ({ x: placeOf(p).column * step, y: placeOf(p).row * step }),
+    cell: (p) => ({ x: start(placeOf(p).column), y: start(placeOf(p).row) }),
     size: step,
     draw,
   });
@@ -194,11 +201,24 @@ export const Board = memo(function Board({
             accessibilityState={p === marks.picked ? { selected: true } : undefined}
             accessibilityActions={[{ name: 'activate' }]}
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && enabled && onTap(p)}
-            style={[styles.point, { left: column * step, top: row * step, width: step, height: step }]}
+            style={[styles.point, { left: start(column), top: start(row), width: step, height: step }]}
           >
             {p === marks.check && <View style={[styles.check, { width: step, height: step, borderRadius: step / 2 }]} />}
             {piece !== EMPTY && <View style={[styles.piece, motion.hidden.includes(p) && styles.hidden]}>{draw(piece)}</View>}
             {targets.has(p) && <MoveTarget step={step} capture={piece !== EMPTY} />}
+            {(column === 0 || (turnBlack && column === 8)) && (
+              <Text
+                allowFontScaling={false}
+                style={[styles.coord, coord, { width: margin }, column === 0 ? { left: -margin } : [styles.far, { right: -margin }]]}
+              >
+                {name[1]}
+              </Text>
+            )}
+            {(row === 9 || (turnBlack && row === 0)) && (
+              <Text allowFontScaling={false} style={[styles.coord, coord, row === 9 ? { bottom: edge } : [styles.far, { top: edge }]]}>
+                {name[0]}
+              </Text>
+            )}
           </View>
         );
       })}
@@ -212,5 +232,7 @@ const styles = StyleSheet.create({
   piece: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   hidden: { opacity: 0 },
   point: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  coord: { position: 'absolute', fontFamily: fonts.bold, textAlign: 'center', includeFontPadding: false, color: colors.grid },
+  far: { transform: [{ rotate: '180deg' }] },
   check: { position: 'absolute', borderWidth: 4, borderColor: colors.danger, backgroundColor: 'rgba(240, 110, 91, 0.35)' },
 });

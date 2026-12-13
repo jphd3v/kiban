@@ -91,6 +91,18 @@ describe('Mill', () => {
     expect(label('b6')).toBe('b6, empty');
   });
 
+  it('leaves a hollow mark in the colour taken by each side', async () => {
+    await render(<Mill {...props()} />);
+    await tap('mill-play-human');
+    for (const n of ['a7', 'b6', 'd7', 'd6', 'g7', 'd6']) await point(n);
+    expect(screen.getByTestId('mill-imprint-black')).toBeTruthy();
+    expect(screen.queryByTestId('capture-tally')).toBeNull();
+    for (const n of ['b4', 'c5', 'b2', 'c5']) await point(n);
+    expect(label('c5')).toBe('c5, empty, piece taken here');
+    expect(screen.getByTestId('mill-imprint-white')).toBeTruthy();
+    expect(screen.queryByTestId('mill-imprint-black')).toBeNull();
+  });
+
   it('marks the captured point with motion switched off', async () => {
     const reduce = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     try {

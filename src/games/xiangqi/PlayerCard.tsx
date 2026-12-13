@@ -25,6 +25,7 @@ export function PlayerCard({
   return (
     <SeatCard
       {...card}
+      tally
       testID={`xiangqi-player-${color}`}
       piece={(size) => <PieceView piece={GENERAL | (color === 'black' ? BLACK : 0)} size={size === 'large' ? 34 : 18} look={look} />}
     />

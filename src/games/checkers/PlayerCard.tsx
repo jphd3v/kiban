@@ -16,12 +16,13 @@ export function PlayerCard({
   active: boolean;
   thinking?: boolean;
   onPress?: () => void;
-  /** The pieces left. */
+  /** The pieces taken. */
   detail: string;
 }) {
   return (
     <SeatCard
       {...card}
+      tally
       testID={`checkers-player-${color}`}
       piece={(size) => <PieceView piece={MAN | (color === 'white' ? WHITE : 0)} size={size === 'large' ? 34 : 18} />}
     />

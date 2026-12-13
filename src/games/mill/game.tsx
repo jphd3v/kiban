@@ -121,7 +121,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     const turn = lastTurn && lastTurn.kind !== 'resign' ? lastTurn : null;
     const marks: BoardMarks = {
       picked: pick,
-      removed: turn?.remove,
+      removed: game && turn?.remove !== undefined ? { point: turn.remove, color: game.toPlay } : undefined,
       targets: game && pick !== null ? targets(game, pick) : [],
       removable: stepped?.ok && game ? removable(stepped.board, other(game.toPlay)) : [],
       mill: stepped?.ok ? (stepped.mill ?? []) : (game?.mill ?? []),

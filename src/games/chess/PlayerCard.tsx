@@ -22,6 +22,7 @@ export function PlayerCard({
   return (
     <SeatCard
       {...card}
+      tally
       testID={`chess-player-${color}`}
       piece={(size) => <PieceView piece={KING | (color === 'black' ? BLACK : 0)} size={size === 'large' ? 30 : 18} />}
     />

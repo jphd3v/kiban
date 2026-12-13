@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from './i18n';
 import { ThinkingDots } from './ThinkingDots';
 import { colors, fonts } from './theme';
+
+/** The last mover's count, shared with the board for the duration of a capture. */
+export const CaptureTally = createContext<RefObject<Text | null> | null>(null);
 
 /**
  * A player's name with their piece, or their animal and a small piece beside the name, and a detail under
@@ -15,6 +18,7 @@ export function SeatCard({
   active,
   thinking,
   detail,
+  tally,
   piece,
   onPress,
 }: {
@@ -26,11 +30,15 @@ export function SeatCard({
   /** Dots after the name while this player's move is on its way (the bot, an online opponent). */
   thinking?: boolean;
   detail?: string;
+  /** The detail counts pieces this player has taken. */
+  tally?: boolean;
   /** The player's piece, large in the disc or small beside the name. */
   piece: (size: 'large' | 'small') => ReactNode;
   /** Opens the player's card; without it the card is only read. */
   onPress?: () => void;
 }) {
+  const target = useContext(CaptureTally);
+  const count = tally ? target : null;
   return (
     <Pressable
       style={styles.card}
@@ -64,7 +72,7 @@ export function SeatCard({
           {thinking && <ThinkingDots />}
         </View>
         {detail !== undefined && (
-          <Text style={styles.detail} numberOfLines={1}>
+          <Text ref={count} testID={count ? 'capture-tally' : undefined} style={styles.detail} numberOfLines={1}>
             {detail}
           </Text>
         )}
@@ -97,7 +105,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.textMuted, flexShrink: 1 },
   text: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  detail: { marginTop: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
+  detail: { alignSelf: 'flex-start', marginTop: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
   nameActive: { fontFamily: fonts.heavy, color: colors.text },
   // A box the size of the small piece, so the name keeps its place.
   mark: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },

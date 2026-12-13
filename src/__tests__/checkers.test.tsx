@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { CheckersScreen, checkers as checkersParts } from '../games/checkers/game';
 import { GAMES } from '../games/checkers/rules/__tests__/games/games';
 import { playNumbers } from '../games/checkers/rules/__tests__/helpers';
@@ -133,6 +133,8 @@ describe('Checkers', () => {
     expect(label(16)).toBe('16, empty, can move here');
     await square(16);
     expect(label(7)).toBe('7, white piece');
+    expect(within(screen.getByTestId('checkers-top-player')).getByTestId('capture-tally')).toBeTruthy();
+    expect(screen.getByTestId('move-motion', { includeHiddenElements: true }).props.children[0]).toHaveLength(2);
     expect(label(23)).toBe('23, empty');
     expect(card('black')).toMatch(/^Black, to play/);
   });

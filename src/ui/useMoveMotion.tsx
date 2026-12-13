@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from './motion';
+import { CaptureTally } from './SeatCard';
 
 /** Longer moves take longer, up to the point where they would hold up the next turn. */
 export const MAX_GLIDE_MS = 640;
 const STEP_MS = 185;
 const SQUARE_MS = 43;
 const MAX_STEP_MS = 405;
-const TAKE_MS = 360;
+const TAKE_MS = 390;
 /** How far ahead of the mover's arrival, in steps, a piece it lands on starts to leave. */
 const LEAD = 0.3;
 /** A board change that touches more squares than this is not one move (a new game, another game loaded). */
@@ -112,6 +113,9 @@ export function useMoveMotion<P>(p: {
   removed?: number;
 }): { hidden: readonly number[]; layer: ReactNode; still: boolean } {
   const still = useReduceMotion();
+  const tally = useContext(CaptureTally);
+  const layerRef = useRef<View>(null);
+  const [target, setTarget] = useState<{ x: number; y: number } | null>(null);
   const { size, glide } = p;
   const move = p.path?.join(' ') ?? '';
   const [seen, setSeen] = useState({ board: p.board, move, removed: p.removed });
@@ -122,11 +126,13 @@ export function useMoveMotion<P>(p: {
     const separateCapture =
       p.removed !== undefined && p.removed !== seen.removed && seen.board[p.removed] !== p.empty && p.board[p.removed] === p.empty;
     const path = seen.move !== move ? p.path : separateCapture ? p.path?.slice(-1) : null;
-    if (path?.length || seen.move !== move) {
+    // Resigning clears the last move but leaves the pieces where they are. Let the move finish.
+    if (path?.length || (seen.move !== move && p.board.some((piece, i) => piece !== seen.board[i]))) {
       const next =
         still || !path?.length
           ? null
           : motionOf(seen.board, p.board, path, { empty: p.empty, side: p.side, cell: p.cell, jumps: !!p.jumps });
+      setTarget(null);
       setMotion(next && { ...next, progress: new Animated.Value(0), exits: next.taken.map(() => new Animated.Value(0)) });
     }
   }
@@ -136,6 +142,12 @@ export function useMoveMotion<P>(p: {
     if (still) {
       setMotion(null);
       return;
+    }
+    // Both rectangles include the far player's rotation. Measure once before the first piece leaves.
+    if (motion.taken.length) {
+      const count = tally?.current?.getBoundingClientRect?.();
+      const board = layerRef.current?.getBoundingClientRect?.();
+      if (count && board) setTarget({ x: count.x + (count.width - size) / 2 - board.x, y: count.y + (count.height - size) / 2 - board.y });
     }
     const times = [0];
     const travel = motion.path.slice(1).map((q, i) => {
@@ -164,7 +176,7 @@ export function useMoveMotion<P>(p: {
     const run = Animated.parallel(travel.length ? [Animated.sequence(travel), ...exits] : exits);
     run.start(({ finished }) => finished && setMotion((current) => (current === motion ? null : current)));
     return () => run.stop();
-  }, [motion, still, size, glide]);
+  }, [motion, still, size, glide, tally]);
 
   if (!motion || still) return { hidden: [], layer: null, still };
   const { progress, companion } = motion;
@@ -191,23 +203,37 @@ export function useMoveMotion<P>(p: {
     });
   const layer = (
     <View
+      ref={layerRef}
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={styles.layer}
+      style={target ? StyleSheet.absoluteFill : styles.layer}
       testID="move-motion"
     >
       {motion.taken.map(({ at, piece }, i) => {
         const exit = motion.exits[i];
-        const translateX = Animated.multiply(exit, captureExit(at.x, p.width, size));
+        const translateX = Animated.multiply(exit, target ? target.x - at.x : captureExit(at.x, p.width, size));
         const arc = at.y < size / 2 ? 1 : -1;
-        const translateY = exit.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, arc * size * 0.48, arc * size * 0.25] });
-        const scale = exit.interpolate({ inputRange: [0, 0.25, 1], outputRange: [1, 1.05, 0.72] });
+        const dy = target ? target.y - at.y : arc * size * 0.25;
+        const translateY = exit.interpolate({
+          inputRange: [0, 0.3, 1],
+          outputRange: [0, target ? dy * 0.3 - size * 0.38 : arc * size * 0.48, dy],
+        });
+        const scale = exit.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.05, target ? 0.28 : 0.72] });
+        const opacity = target ? exit.interpolate({ inputRange: [0, 0.98, 1], outputRange: [1, 1, 0] }) : 1;
         return (
           <Animated.View
             key={i}
-            style={[styles.cell, box, { left: at.x, top: at.y, transform: [{ translateX }, { translateY }, { scale }] }]}
+            style={[styles.cell, box, { left: at.x, top: at.y, opacity, transform: [{ translateX }, { translateY }, { scale }] }]}
           >
+            {target && (
+              <Animated.View
+                style={[
+                  styles.backing,
+                  { borderRadius: size, opacity: exit.interpolate({ inputRange: [0, 0.65, 0.88, 1], outputRange: [0, 0, 0.75, 0.75] }) },
+                ]}
+              />
+            )}
             {p.draw(piece)}
           </Animated.View>
         );
@@ -264,6 +290,7 @@ export function useMoveMotion<P>(p: {
 
 const styles = StyleSheet.create({
   layer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  backing: { ...StyleSheet.absoluteFill, backgroundColor: '#FFE0A6' },
   shadow: { position: 'absolute', top: '48%', width: '66%', height: '39%', backgroundColor: 'rgba(38, 17, 4, 0.22)' },
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });
