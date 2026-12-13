@@ -1,4 +1,4 @@
-import { motionOf } from '../useMoveMotion';
+import { captureExit, motionOf } from '../useMoveMotion';
 
 // A 4×4 board, squares 0 to 15 row by row: upper case one side, lower case the other, '.' empty.
 const board = (rows: string) => rows.replace(/\s/g, '').split('');
@@ -6,6 +6,22 @@ const cell = (s: number) => ({ x: (s % 4) * 10, y: Math.floor(s / 4) * 10 });
 const o = { empty: '.', side: (p: string) => p === p.toUpperCase(), cell, jumps: false };
 
 describe('motionOf', () => {
+  it('takes a piece fully past the closer side of the board, including from the edge files', () => {
+    expect(captureExit(0, 40, 10)).toBe(-10);
+    expect(captureExit(10, 40, 10)).toBe(-20);
+    expect(captureExit(20, 40, 10)).toBe(20);
+    expect(captureExit(30, 40, 10)).toBe(10);
+  });
+
+  it('carries a pawn to the far rank before showing its promotion', () => {
+    expect(motionOf(board('.... P... .... ....'), board('Q... .... .... ....'), [4, 0], o)?.mover).toBe('P');
+  });
+
+  it('carries both pieces when the king and rook castle', () => {
+    const motion = motionOf(board('K..R .... .... ....'), board('.RK. .... .... ....'), [0, 2], o);
+    expect(motion?.companion).toEqual({ from: cell(3), to: cell(1), landing: 1, piece: 'R' });
+  });
+
   it('glides the piece from its square to the next, and lifts the piece it lands on away just before it arrives', () => {
     const before = board('R... .... .... r...');
     const after = board('.... .... .... R...');
@@ -13,7 +29,7 @@ describe('motionOf', () => {
       path: [cell(0), cell(12)],
       mover: 'R',
       landing: 12,
-      taken: [{ at: cell(12), piece: 'r', after: 0.7, away: { x: 0, y: 1 } }],
+      taken: [{ at: cell(12), piece: 'r', after: 0.7 }],
     });
   });
 
@@ -26,16 +42,12 @@ describe('motionOf', () => {
       [cell(5), 1.5],
       [cell(9), 0.5],
     ]);
-    // Each is pushed on the way its jump goes: left for the second, up and right for the first.
-    expect(taken[0].away).toEqual({ x: -1, y: 0 });
-    expect(taken[1].away.x).toBeCloseTo(Math.SQRT1_2);
-    expect(taken[1].away.y).toBeCloseTo(-Math.SQRT1_2);
   });
 
-  it('takes a piece on the way only in a game of jumps, and otherwise lifts it straight off once the mover lands', () => {
+  it('takes a piece on the way only in a game of jumps, and otherwise takes it off once the mover lands', () => {
     const before = board('R... r... .... ....');
     const after = board('.... .... R... ....');
-    expect(motionOf(before, after, [0, 8], o)?.taken).toEqual([{ at: cell(4), piece: 'r', after: 1, away: { x: 0, y: 0 } }]);
+    expect(motionOf(before, after, [0, 8], o)?.taken).toEqual([{ at: cell(4), piece: 'r', after: 1 }]);
   });
 
   it('lifts a taken piece straight off with no move to glide: a placement that takes', () => {
@@ -45,7 +57,7 @@ describe('motionOf', () => {
       path: [cell(0)],
       mover: 'W',
       landing: 0,
-      taken: [{ at: cell(15), piece: 'm', after: 0, away: { x: 0, y: 0 } }],
+      taken: [{ at: cell(15), piece: 'm', after: 0 }],
     });
   });
 

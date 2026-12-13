@@ -1,9 +1,11 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
+import { Wood } from '../../ui/Wood';
 import { haptic } from '../../ui/haptics';
 import { t, type Language } from '../../ui/i18n';
 import { useReduceMotion } from '../../ui/motion';
+import { SetDown } from '../../ui/SetDown';
 import { Stone } from '../../ui/Stone';
 import { colors } from '../../ui/theme';
 import { BLACK, EMPTY, SIZE, pointName, type Color, type GameState } from './rules/rules';
@@ -117,7 +119,7 @@ export const Board = memo(function Board({
       onResponderTerminate={stop}
     >
       <Svg width={width} height={width} pointerEvents="none">
-        <Rect x={0} y={0} width={width} height={width} rx={6} fill={colors.woodLight} />
+        <Wood width={width} height={width} />
         {Array.from({ length: SIZE }, (_, i) => (
           <Line key={`h${i}`} x1={at(0)} y1={at(i)} x2={at(SIZE - 1)} y2={at(i)} stroke={colors.grid} strokeWidth={1} />
         ))}
@@ -145,7 +147,9 @@ export const Board = memo(function Board({
             style={[styles.point, { left: x, top: y, width: cell, height: cell }]}
           >
             {color && (
-              <Stone color={color} size={stoneSize} drop={p === lastPoint && !still ? 0 : undefined} marked={p === lastPoint && !five} />
+              <SetDown play={p === lastPoint && !still} size={stoneSize}>
+                <Stone color={color} size={stoneSize} marked={p === lastPoint && !five} />
+              </SetDown>
             )}
             {!color && p === shownAim && <Stone color={aimColor!} size={stoneSize} faded />}
           </View>

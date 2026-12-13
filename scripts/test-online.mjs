@@ -366,7 +366,9 @@ async function chessAsked() {
     await until(() => single(games.from('games').select('id').eq('id', gameId).eq('status', 'playing').maybeSingle()));
     await peer.play(gameId, 1, { from: chessSquare('e2'), to: chessSquare('e4') });
     await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 2).maybeSingle()));
-    await peer.resign(gameId, 3);
+    await peer.play(gameId, 3, { from: chessSquare('e4'), to: chessSquare('d5') });
+    await until(() => single(games.from('games').select('id').eq('id', gameId).eq('move_count', 4).maybeSingle()));
+    await peer.resign(gameId, 5);
   };
   try {
     await Promise.all([run.finished, opponent()]);

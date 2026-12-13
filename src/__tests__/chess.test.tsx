@@ -5,6 +5,7 @@ import { newGame, squareFromName, type GameState } from '../games/chess/rules/ru
 import type { GameScreenProps } from '../games/types';
 import { useIdentity } from '../screens/useIdentity';
 import { setLanguage } from '../ui/i18n';
+import { REPLAY_MS } from '../ui/useLookBack';
 import { FakeChess, ME, PEER } from './fakeChess';
 
 type Shell = Omit<GameScreenProps, 'identity'>;
@@ -153,7 +154,7 @@ describe('Chess', () => {
     expect(status()).toBe('A draw: the same position came a third time.');
   });
 
-  it('glides the moving piece to its square, and fades the piece it takes', async () => {
+  it('glides the moving piece to its square, and carries the piece it takes off the board', async () => {
     jest.useFakeTimers();
     try {
       await render(<Chess {...props()} />);
@@ -168,7 +169,7 @@ describe('Chess', () => {
         await square(from);
         await square(to);
       }
-      // On the board, a white pawn waits hidden on d5 while a copy glides there and the black pawn fades.
+      // On the board, a white pawn waits hidden on d5 while the black pawn is carried away.
       expect(label('d5')).toBe('d5, white pawn');
       const [taken, mover] = screen.getByTestId('move-motion', { includeHiddenElements: true }).props.children;
       expect(taken).toHaveLength(1);
@@ -247,6 +248,55 @@ describe('Chess online', () => {
 
   beforeEach(() => {
     fake = new FakeChess();
+  });
+
+  it('shows a move missed behind the menu and lets the player watch it again without sending a turn', async () => {
+    const id = fake.open(PEER, 'white', ME);
+    fake.join(ME, id);
+    await openLater(id);
+    await settle();
+    await tap('chess-options');
+    await act(async () => fake.move(PEER, id, 1, { from: S('e2'), to: S('e4') }));
+    await settle();
+    jest.useFakeTimers();
+    try {
+      await tap('options-resume');
+      expect(label('e2')).toBe('e2, white pawn');
+      await act(async () => jest.advanceTimersByTime(REPLAY_MS));
+      expect(label('e4')).toBe('e4, white pawn');
+      expect(screen.getByTestId('move-motion', { includeHiddenElements: true })).toBeTruthy();
+      const top = within(screen.getByTestId('chess-top-player'));
+      await fireEvent.press(top.getByLabelText('Replay last move, e2 → e4'));
+      expect(label('e2')).toBe('e2, white pawn');
+      await act(async () => jest.advanceTimersByTime(REPLAY_MS));
+      expect(label('e4')).toBe('e4, white pawn');
+      expect(fake.games.get(id)!.events).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows a quick reply from the right position when it arrives during a replay', async () => {
+    const id = fake.open(ME, 'white', PEER);
+    fake.join(PEER, id);
+    await openLater(id);
+    await settle();
+    await square('e2');
+    await square('e4');
+    await settle();
+    jest.useFakeTimers();
+    try {
+      await tap('chess-last-move');
+      expect(label('e2')).toBe('e2, white pawn');
+      expect(label('e4')).toBe('e4, empty');
+      await act(async () => fake.move(PEER, id, 2, { from: S('e7'), to: S('e5') }));
+      expect(label('e4')).toBe('e4, white pawn');
+      expect(label('e7')).toBe('e7, black pawn');
+      await act(async () => jest.advanceTimersByTime(REPLAY_MS));
+      expect(label('e5')).toBe('e5, black pawn');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('opens a joined invitation and follows the other player’s moves, a promotion among them, answering each', async () => {

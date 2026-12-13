@@ -39,6 +39,7 @@ export const fi: Readonly<Record<string, string>> = {
   Redo: 'Tee uudelleen',
   Forward: 'Eteen',
   'First move': 'Ensimmäinen siirto',
+  'Replay last move': 'Näytä viimeisin siirto uudelleen',
   'Last move': 'Viimeinen siirto',
   Latest: 'Uusin',
   'Looking back: move {n} of {total}': 'Katsot taaksepäin: siirto {n}/{total}',

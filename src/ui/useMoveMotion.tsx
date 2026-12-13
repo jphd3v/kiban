@@ -1,16 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from './motion';
 
-/**
- * A step of a moving piece takes longer the further it goes, as a hand lifts, carries and sets down a
- * real piece: slow enough to follow with the eye, with the longest moves capped.
- */
-const STEP_MS = 240;
-const SQUARE_MS = 70;
-const MAX_STEP_MS = 600;
-/** A taken piece lifted off and set aside, one step of progress long however long the steps are. */
-const TAKE_MS = 420;
+/** Longer moves take longer, up to the point where they would hold up the next turn. */
+export const MAX_GLIDE_MS = 640;
+const STEP_MS = 185;
+const SQUARE_MS = 43;
+const MAX_STEP_MS = 405;
+const TAKE_MS = 360;
 /** How far ahead of the mover's arrival, in steps, a piece it lands on starts to leave. */
 const LEAD = 0.3;
 /** A board change that touches more squares than this is not one move (a new game, another game loaded). */
@@ -20,13 +17,12 @@ export interface Motion<P> {
   /** Where the piece passes, as the top left of each square, first to last. */
   path: { x: number; y: number }[];
   mover: P;
+  /** A rook travelling with the king during castling. */
+  companion?: { from: { x: number; y: number }; to: { x: number; y: number }; landing: number; piece: P };
   /** The square the piece lands on, whose own piece waits hidden until it does. */
   landing: number;
-  /**
-   * Taken pieces, where they stood, the step at which each starts to leave, and the way it is pushed: the way
-   * the piece that took it travelled, or none for a piece taken away from the mover's path (a mill's).
-   */
-  taken: { at: { x: number; y: number }; piece: P; after: number; away: { x: number; y: number } }[];
+  /** Where each captured piece stood and how many steps into the move it leaves. */
+  taken: { at: { x: number; y: number }; piece: P; after: number }[];
 }
 
 /** Whether `p` lies on the segment from `a` to `b`, strictly between its ends. */
@@ -38,9 +34,9 @@ function between(p: { x: number; y: number }, a: { x: number; y: number }, b: { 
   return dot > 1e-6 && dot < length - 1e-6;
 }
 
-function towards(a: { x: number; y: number }, b: { x: number; y: number }) {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  return length ? { x: (b.x - a.x) / length, y: (b.y - a.y) / length } : { x: 0, y: 0 };
+/** Distance to carry the whole piece beyond the nearer side of the board. */
+export function captureExit(x: number, width: number, size: number) {
+  return x + size / 2 < width / 2 ? -size - x : width - x;
 }
 
 /**
@@ -54,37 +50,45 @@ export function motionOf<P>(
   path: readonly number[],
   o: { empty: P; side: (piece: P) => unknown; cell: (s: number) => { x: number; y: number }; jumps: boolean },
 ): Motion<P> | null {
+  // A local jump may pause at a fork. Continue from the piece's visible square when the player chooses.
+  if (o.jumps && path.length > 2 && before[path[0]] === o.empty) {
+    const here = path.findIndex((s) => before[s] !== o.empty);
+    if (here < 0 || here === path.length - 1) return null;
+    path = path.slice(here);
+  }
   const landing = path[path.length - 1];
-  const mover = after[landing];
-  if (mover === o.empty || (path.length > 1 && before[path[0]] === o.empty)) return null;
+  const start = path[0];
+  const mover = path.length > 1 ? before[start] : after[landing];
+  if (mover === o.empty || after[landing] === o.empty || o.side(mover) !== o.side(after[landing])) return null;
+  if (start !== landing && after[start] !== o.empty) return null;
   const changed = after.flatMap((piece, s) => (piece === before[s] ? [] : [s]));
   if (!changed.length || changed.length > MAX_CHANGED) return null;
   const points = path.map(o.cell);
   const steps = points.length - 1;
   const taken: Motion<P>['taken'] = [];
+  let companion: Motion<P>['companion'];
   for (const s of changed) {
-    // A piece of the other side that arrived anywhere means more than one move.
-    if (s !== landing && after[s] !== o.empty && o.side(after[s]) !== o.side(mover)) return null;
+    if (s !== landing && after[s] !== o.empty) {
+      const from = changed.find((q) => q !== start && before[q] === after[s] && after[q] === o.empty);
+      if (from === undefined || changed.length !== 4 || steps !== 1 || o.side(after[s]) !== o.side(mover)) return null;
+      companion = { from: o.cell(from), to: o.cell(s), landing: s, piece: after[s] };
+    }
     const was = before[s];
     if (was === o.empty || o.side(was) === o.side(mover)) continue;
     // Only a piece of the other side that left the board, or was replaced by the mover, was taken.
     if (after[s] !== o.empty && s !== landing) return null;
     const at = o.cell(s);
     const hop = o.jumps ? points.findIndex((a, i) => i < steps && between(at, a, points[i + 1])) : -1;
-    if (hop >= 0) taken.push({ at, piece: was, after: hop + 0.5, away: towards(points[hop], points[hop + 1]) });
-    else if (steps && s === landing) taken.push({ at, piece: was, after: steps - LEAD, away: towards(points[steps - 1], points[steps]) });
-    // A piece taken elsewhere, as a mill takes, goes once the mover has landed.
-    else taken.push({ at, piece: was, after: steps, away: { x: 0, y: 0 } });
+    // A jumped piece leaves as the mover passes overhead. In Mill the capture follows the landing.
+    const afterStep = hop >= 0 ? hop + 0.5 : steps && s === landing ? steps - LEAD : steps;
+    taken.push({ at, piece: was, after: afterStep });
   }
-  return steps || taken.length ? { path: points, mover, landing, taken } : null;
+  return steps || taken.length ? { path: points, mover, landing, taken, companion } : null;
 }
 
 /**
- * Shows each move as it happens: the piece is lifted, carried from square to square along the move and set
- * down, and the pieces it takes are lifted off the board and set aside, fading, a jumped piece as the mover
- * passes over it, one on the landing square just before the mover arrives, and any other once it has landed. The
- * board hides the piece on `hidden` (keeping it mounted, so it doesn't appear anew) and draws `layer` over
- * its pieces. When the phone asks for less motion, the board just changes.
+ * The board keeps pieces on `hidden` mounted but invisible until their moving copies land.
+ * Captures travel independently so a piece can finish leaving while the next jump begins.
  */
 export function useMoveMotion<P>(p: {
   board: readonly P[];
@@ -95,20 +99,23 @@ export function useMoveMotion<P>(p: {
   side: (piece: P) => unknown;
   /** A square's top left on the board. */
   cell: (s: number) => { x: number; y: number };
+  width: number;
   /** The size of a square. */
   size: number;
   /** Draws a moving or taken piece in a square-sized box, as the board does. */
   draw: (piece: P) => ReactNode;
+  /** A straight slide at constant size, as in chess and xiangqi. */
+  glide?: boolean;
   /** Whether a piece takes the pieces it jumps over (checkers), rather than where it lands. */
   jumps?: boolean;
   /** A removal chosen separately after the mover has already landed. */
   removed?: number;
-}): { hidden: number | null; layer: ReactNode; still: boolean } {
+}): { hidden: readonly number[]; layer: ReactNode; still: boolean } {
   const still = useReduceMotion();
-  const size = p.size;
+  const { size, glide } = p;
   const move = p.path?.join(' ') ?? '';
   const [seen, setSeen] = useState({ board: p.board, move, removed: p.removed });
-  const [motion, setMotion] = useState<Motion<P> | null>(null);
+  const [motion, setMotion] = useState<(Motion<P> & { progress: Animated.Value; exits: Animated.Value[] }) | null>(null);
   if (seen.board !== p.board || seen.move !== move || seen.removed !== p.removed) {
     setSeen({ board: p.board, move, removed: p.removed });
     // Choosing the victim of a mill changes only its point. The stone that closed the mill is already in place.
@@ -116,47 +123,51 @@ export function useMoveMotion<P>(p: {
       p.removed !== undefined && p.removed !== seen.removed && seen.board[p.removed] !== p.empty && p.board[p.removed] === p.empty;
     const path = seen.move !== move ? p.path : separateCapture ? p.path?.slice(-1) : null;
     if (path?.length || seen.move !== move) {
-      setMotion(
+      const next =
         still || !path?.length
           ? null
-          : motionOf(seen.board, p.board, path, { empty: p.empty, side: p.side, cell: p.cell, jumps: !!p.jumps }),
-      );
+          : motionOf(seen.board, p.board, path, { empty: p.empty, side: p.side, cell: p.cell, jumps: !!p.jumps });
+      setMotion(next && { ...next, progress: new Animated.Value(0), exits: next.taken.map(() => new Animated.Value(0)) });
     }
   }
 
-  const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!motion) return;
     if (still) {
       setMotion(null);
       return;
     }
-    progress.setValue(0);
-    const steps = motion.path.length - 1;
-    const end = Math.max(steps, ...motion.taken.map((t) => t.after + 1));
-    const run = Animated.sequence([
-      ...motion.path.slice(1).map((q, i) => {
-        const a = motion.path[i];
-        const squares = Math.hypot(q.x - a.x, q.y - a.y) / size;
-        const duration = Math.min(MAX_STEP_MS, STEP_MS + SQUARE_MS * squares);
-        return Animated.timing(progress, { toValue: i + 1, duration, easing: Easing.inOut(Easing.cubic), useNativeDriver: true });
-      }),
-      ...(end > steps
-        ? [
-            Animated.timing(progress, {
-              toValue: end,
-              duration: (end - steps) * TAKE_MS,
-              easing: Easing.out(Easing.quad),
-              useNativeDriver: true,
-            }),
-          ]
-        : []),
-    ]);
-    run.start(({ finished }) => finished && setMotion(null));
+    const times = [0];
+    const travel = motion.path.slice(1).map((q, i) => {
+      const a = motion.path[i];
+      const squares = Math.hypot(q.x - a.x, q.y - a.y) / size;
+      const duration = glide ? Math.min(MAX_GLIDE_MS, 425 + 40 * squares) : Math.min(MAX_STEP_MS, STEP_MS + SQUARE_MS * squares);
+      times.push(times[i] + duration);
+      return Animated.timing(motion.progress, {
+        toValue: i + 1,
+        duration,
+        easing: glide ? Easing.bezier(0.42, 0, 0.25, 1) : Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      });
+    });
+    const exits = motion.taken.map(({ after }, i) => {
+      const step = Math.floor(after);
+      const delay = times[step] + (after - step) * ((times[step + 1] ?? times[step]) - times[step]);
+      return Animated.timing(motion.exits[i], {
+        toValue: 1,
+        delay,
+        duration: TAKE_MS,
+        easing: Easing.bezier(0.32, 0, 0.62, 1),
+        useNativeDriver: true,
+      });
+    });
+    const run = Animated.parallel(travel.length ? [Animated.sequence(travel), ...exits] : exits);
+    run.start(({ finished }) => finished && setMotion((current) => (current === motion ? null : current)));
     return () => run.stop();
-  }, [motion, progress, still, size]);
+  }, [motion, still, size, glide]);
 
-  if (!motion || still) return { hidden: null, layer: null, still };
+  if (!motion || still) return { hidden: [], layer: null, still };
+  const { progress, companion } = motion;
   const steps = motion.path.length - 1;
   const box = { width: p.size, height: p.size };
   // Interpolation wants at least two points, so a move of one square (a placement) stands still.
@@ -169,8 +180,9 @@ export function useMoveMotion<P>(p: {
           extrapolate: 'clamp',
         });
   // A jumping piece arcs over each piece it jumps; any other is raised, carried level and lowered.
-  const rise = p.jumps ? [0, 0.5] : [0, 0.2, 0.8];
+  const rise = p.jumps ? [0, 0.5] : [0, 0.22, 0.78];
   const lift =
+    !glide &&
     steps > 0 &&
     progress.interpolate({
       inputRange: [...Array.from({ length: steps }, (_, i) => rise.map((r) => i + r)).flat(), steps],
@@ -182,63 +194,76 @@ export function useMoveMotion<P>(p: {
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={StyleSheet.absoluteFill}
+      style={styles.layer}
       testID="move-motion"
     >
-      {motion.taken.map((t, i) => {
-        const range = [t.after, t.after + 1];
-        // Held in sight while it is picked up, then gone as it is set aside.
-        const fade = progress.interpolate({
-          inputRange: [t.after, t.after + 0.4, t.after + 1],
-          outputRange: [1, 0.9, 0],
-          extrapolate: 'clamp',
-        });
-        const aside = (axis: 'x' | 'y') =>
-          progress.interpolate({ inputRange: range, outputRange: [0, t.away[axis] * p.size * 0.45], extrapolate: 'clamp' });
-        const up = progress.interpolate({ inputRange: range, outputRange: [0, -p.size * 0.18], extrapolate: 'clamp' });
-        const near = progress.interpolate({ inputRange: range, outputRange: [1, 1.1], extrapolate: 'clamp' });
+      {motion.taken.map(({ at, piece }, i) => {
+        const exit = motion.exits[i];
+        const translateX = Animated.multiply(exit, captureExit(at.x, p.width, size));
+        const arc = at.y < size / 2 ? 1 : -1;
+        const translateY = exit.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, arc * size * 0.48, arc * size * 0.25] });
+        const scale = exit.interpolate({ inputRange: [0, 0.25, 1], outputRange: [1, 1.05, 0.72] });
         return (
           <Animated.View
             key={i}
-            style={[
-              styles.cell,
-              box,
-              {
-                left: t.at.x,
-                top: t.at.y,
-                opacity: fade,
-                transform: [{ translateX: aside('x') }, { translateY: Animated.add(aside('y'), up) }, { scale: near }],
-              },
-            ]}
+            style={[styles.cell, box, { left: at.x, top: at.y, transform: [{ translateX }, { translateY }, { scale }] }]}
           >
-            {p.draw(t.piece)}
+            {p.draw(piece)}
           </Animated.View>
         );
       })}
-      {lift && (
-        <Animated.View
-          style={[
-            styles.cell,
-            box,
-            {
-              left: 0,
-              top: 0,
-              transform: [
-                { translateX: along('x') },
-                { translateY: Animated.add(along('y'), Animated.multiply(lift, -p.size * (p.jumps ? 0.17 : 0.06))) },
-                { scale: Animated.add(1, Animated.multiply(lift, 0.05)) },
-              ],
-            },
-          ]}
-        >
-          {p.draw(motion.mover)}
-        </Animated.View>
+      {steps > 0 && (
+        <>
+          {companion && (
+            <Animated.View
+              style={[
+                styles.cell,
+                box,
+                {
+                  transform: [
+                    { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [companion.from.x, companion.to.x] }) },
+                    { translateY: companion.from.y },
+                  ],
+                },
+              ]}
+            >
+              {p.draw(companion.piece)}
+            </Animated.View>
+          )}
+          <Animated.View style={[styles.cell, box, { transform: [{ translateX: along('x') }, { translateY: along('y') }] }]}>
+            {lift ? (
+              <>
+                <Animated.View style={[styles.shadow, { opacity: lift, borderRadius: size }]} />
+                <Animated.View
+                  style={[
+                    styles.cell,
+                    box,
+                    {
+                      transform: [
+                        { translateY: Animated.multiply(lift, -size * (p.jumps ? 0.22 : 0.1)) },
+                        { scale: Animated.add(1, Animated.multiply(lift, 0.08)) },
+                      ],
+                    },
+                  ]}
+                >
+                  {p.draw(motion.mover)}
+                </Animated.View>
+              </>
+            ) : (
+              p.draw(motion.mover)
+            )}
+          </Animated.View>
+        </>
       )}
     </View>
   );
-  return { hidden: steps > 0 ? motion.landing : null, layer, still };
+  const hidden = steps ? [motion.landing] : [];
+  if (companion) hidden.push(companion.landing);
+  return { hidden, layer, still };
 }
 
 const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  shadow: { position: 'absolute', top: '48%', width: '66%', height: '39%', backgroundColor: 'rgba(38, 17, 4, 0.22)' },
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });

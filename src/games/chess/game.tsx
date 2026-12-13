@@ -1,6 +1,7 @@
 /** Chess as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
+import { MAX_GLIDE_MS } from '../../ui/useMoveMotion';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
@@ -25,6 +26,7 @@ import {
   newGame,
   other,
   play,
+  squareName,
   replay,
   resign,
   targets,
@@ -47,6 +49,7 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   colors: SEATS,
   rules: { version: RULES_VERSION, newGame, play, replay, resign, toText: toFen },
   bot: botTurnAt,
+  botDelay: () => MAX_GLIDE_MS + 200,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
   /** A win's sound at the end, a capture's when a piece is taken, else a piece set down. */
@@ -56,6 +59,8 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     return taken ? 'capture' : 'stone';
   },
   words: {
+    notation: (m) =>
+      'from' in m ? `${squareName(m.from)} → ${squareName(m.to)}${m.promotion ? '=' + m.promotion.toUpperCase() : ''}` : null,
     title: () => t('Chess'),
     goal: () => t('Trap the other player’s king so it can’t escape: that’s checkmate, and you win.'),
     firstHint: () => t('White plays first.'),

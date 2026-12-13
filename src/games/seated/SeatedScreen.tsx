@@ -19,12 +19,13 @@ import { Button, IconButton } from '../../ui/Buttons';
 import { familyProblemText } from '../../ui/familyText';
 import { GameBoardLayout } from '../../ui/GameBoardLayout';
 import { GameChoices } from '../../ui/GameChoices';
+import { haptic } from '../../ui/haptics';
 import { t } from '../../ui/i18n';
 import { GuideSheet, OptionsMenu, Section, SoundRows } from '../../ui/OptionsSheet';
 import { randomId } from '../../ui/prefs';
 import { play as playSound } from '../../ui/sound';
 import { colors } from '../../ui/theme';
-import { useLookBack } from '../../ui/useLookBack';
+import { useForeground, useLookBack } from '../../ui/useLookBack';
 import { useAppChoices } from '../../ui/usePrefs';
 import type { GameScreenProps } from '../types';
 import type { Opponent, Saved, SeatedGame, SeatedState } from './types';
@@ -39,8 +40,8 @@ interface Session<C extends string, G> {
 
 const reportOnline = (e: unknown, where: string) => reporter.captureError(e, 'error', where);
 
-/** The slowest and quickest the player's own bot seems to think, whatever the player's own pace. */
-const OWN_DELAY = { min: BOT_DELAY_MS, max: 6000 };
+/** The slowest the player's own bot seems to think, whatever the player's own pace. */
+const MAX_OWN_DELAY = 6000;
 
 const botsTurn = <C extends string>({ saved, game }: Session<C, SeatedState<C>>) =>
   saved.opponent === 'bot' && !game.result && game.toPlay !== saved.you;
@@ -181,10 +182,8 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   useEffect(() => {
     if (onlineId || review || !session || choosing || !botsTurn(session)) return;
     const own = learn && ownOn && session.saved.model === 'own' ? ownModel() : null;
-    const delay =
-      own?.thinkMs && ownOpts?.paced
-        ? Math.min(OWN_DELAY.max, Math.max(OWN_DELAY.min, own.thinkMs))
-        : (def.botDelay?.(session.game) ?? BOT_DELAY_MS);
+    const wait = def.botDelay?.(session.game) ?? BOT_DELAY_MS;
+    const delay = own?.thinkMs && ownOpts?.paced ? Math.min(MAX_OWN_DELAY, Math.max(wait, own.thinkMs)) : wait;
     const timer = setTimeout(() => {
       const seed = session.saved.seed + session.game.moves.length;
       const turn =
@@ -265,14 +264,27 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
         }
       : null;
   const latest = onlineId ? match?.game : review ? review.game : (session?.game ?? startPosition);
+  const visible = useForeground() && !covered && !choicesOn && !sheet && !cardOpen;
+  const last = match?.game.moves.at(-1);
+  const theirs = !!match?.seat && !!last && last.color !== match.seat && last.kind !== 'resign';
   const look = useLookBack(
-    review ? `review:${review.saved.id}` : onlineId && match ? onlineId : null,
+    review ? `review:${review.saved.id}` : (match?.row.id ?? null),
     latest && (review || onlineId) ? latest.moves.length : 0,
-    !!match?.seat &&
-      match.row.status === 'playing' &&
-      !!match.game.moves.length &&
-      (def.theirMoveLast ? def.theirMoveLast(match.game, match.seat) : match.row.to_play === match.seat),
+    theirs,
+    visible,
   );
+  // Follow the server's move count. Realtime refreshes and stepping through the record aren't turns.
+  const heard = useRef<{ id: string; moves: number } | null>(null);
+  useEffect(() => {
+    if (!match || !visible) return;
+    const { id, move_count: moves } = match.row;
+    const previous = heard.current;
+    if (previous?.id === id && moves > previous.moves && theirs) {
+      playSound(match.game.result ? 'end' : 'turn');
+      void haptic('light');
+    }
+    heard.current = { id, moves };
+  }, [match, visible, theirs]);
   // An earlier position, looked back at: the moves up to it replayed.
   const game = useMemo(
     () => (latest && look.n !== null ? rules.replay(latest.moves.slice(0, look.n) as never[]) : latest),
@@ -282,7 +294,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     choicesOn || menuOpen || review || look.n !== null
       ? false
       : onlineId
-        ? !!match && match.row.status === 'playing' && match.row.to_play === match.seat
+        ? !!match && match.row.status === 'playing' && match.row.to_play === match.seat && match.game.moves.length === match.row.move_count
         : !!session && !session.game.result && !botsTurn(session);
 
   /** Plays a turn the player entered: sent to the server online, kept on the phone otherwise. */
@@ -300,6 +312,8 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   const local = review ?? session;
   const facing = !onlineId && !review && session?.saved.opponent === 'human';
   const yourSide: C = onlineId ? (match?.seat ?? sides[0]) : local?.saved.opponent === 'bot' ? local.saved.you : sides[0];
+  const move = game?.moves.at(-1);
+  const notation = move && !look.replaying ? words.notation(move) : null;
   const view = def.useBoard({
     game: game ?? null,
     canAct,
@@ -308,7 +322,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     commit,
     you: yourSide,
     facing,
-    turnKey: `${onlineId ?? review?.saved.id ?? session?.saved.id ?? ''}:${game?.moves.length ?? -1}`,
+    turnKey: look.n !== null ? 'history' : `${onlineId ?? session?.saved.id ?? ''}:${game?.moves.length ?? -1}`,
   });
 
   // A bot game saved before levels played at the game's start level; setup otherwise opens on the easiest.
@@ -442,6 +456,15 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
             topTurn={!!facing && game?.toPlay !== yourSide}
             top={card(other(yourSide))}
             bottom={card(yourSide)}
+            lastMove={
+              move && notation
+                ? {
+                    top: move.color !== yourSide,
+                    text: notation,
+                    replay: match && look.n === null ? look.replay : undefined,
+                  }
+                : null
+            }
             options={review ? null : optionsButton(`${id}-options`)}
             farOptions={optionsButton(`${id}-options-${sides[1]}`)}
             onGames={onGames}

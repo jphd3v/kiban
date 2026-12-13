@@ -9,6 +9,17 @@ export const PieceView = memo(function PieceView({ piece, size, turned = false }
   const xml = PIECE_SVG[`${colorOf(piece) === 'black' ? 'b' : 'w'}${KIND_LETTER[kindOf(piece)]}`];
   return (
     <View pointerEvents="none" style={turned ? { transform: [{ rotate: '180deg' }] } : undefined}>
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.2,
+          bottom: size * 0.06,
+          width: size * 0.63,
+          height: size * 0.14,
+          borderRadius: size,
+          backgroundColor: 'rgba(42, 18, 3, 0.15)',
+        }}
+      />
       <SvgXml xml={xml} width={size} height={size} />
     </View>
   );

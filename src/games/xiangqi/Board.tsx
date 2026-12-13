@@ -1,7 +1,8 @@
 import { memo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 import { MoveTarget } from '../../ui/MoveTarget';
+import { Wood } from '../../ui/Wood';
 import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
 import { colors } from '../../ui/theme';
@@ -108,8 +109,10 @@ export const Board = memo(function Board({
   const targets = new Set(marks.targets);
   const draw = (piece: Piece) => <PieceView piece={piece} size={step * 0.9} look={look} turned={turnBlack && colorOf(piece) === 'black'} />;
   const motion = useMoveMotion({
+    width,
     board,
     path: marks.last,
+    glide: true,
     empty: EMPTY,
     side: colorOf,
     cell: (p) => ({ x: placeOf(p).column * step, y: placeOf(p).row * step }),
@@ -141,7 +144,7 @@ export const Board = memo(function Board({
       }}
     >
       <Svg width={width} height={height} pointerEvents="none">
-        <Rect x={0} y={0} width={width} height={height} rx={6} fill={colors.woodLight} />
+        <Wood width={width} height={height} />
         {lines.map(([c1, r1, c2, r2], i) => (
           <Line key={i} x1={at(c1)} y1={at(r1)} x2={at(c2)} y2={at(r2)} stroke={LINE} strokeWidth={1.5} />
         ))}
@@ -150,7 +153,16 @@ export const Board = memo(function Board({
           const { column, row } = placeOf(p);
           const picked = p === marks.picked;
           return board[p] === EMPTY ? (
-            <Circle key={`lit-${p}`} cx={at(column)} cy={at(row)} r={step * 0.48} fill={picked ? colors.pickedLight : colors.lastLight} />
+            <Circle
+              key={`lit-${p}`}
+              cx={at(column)}
+              cy={at(row)}
+              r={step * 0.43}
+              fillOpacity={0.62}
+              fill={colors.lastLight}
+              stroke={colors.lastDark}
+              strokeWidth={step * 0.05}
+            />
           ) : (
             <Circle
               key={`lit-${p}`}
@@ -185,7 +197,7 @@ export const Board = memo(function Board({
             style={[styles.point, { left: column * step, top: row * step, width: step, height: step }]}
           >
             {p === marks.check && <View style={[styles.check, { width: step, height: step, borderRadius: step / 2 }]} />}
-            {piece !== EMPTY && <View style={[styles.piece, p === motion.hidden && styles.hidden]}>{draw(piece)}</View>}
+            {piece !== EMPTY && <View style={[styles.piece, motion.hidden.includes(p) && styles.hidden]}>{draw(piece)}</View>}
             {targets.has(p) && <MoveTarget step={step} capture={piece !== EMPTY} />}
           </View>
         );

@@ -21,6 +21,7 @@ import {
   newGame,
   other,
   play,
+  squareName,
   replay,
   resign,
   RULES_VERSION,
@@ -56,6 +57,7 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
   /** A win's sound at the end, the end's on a draw, a pass's when someone must pass, else a disc set down. */
   sound: (_, after) => (after.result ? (after.result.winner !== null ? 'win' : 'end') : after.passed ? 'pass' : 'stone'),
   words: {
+    notation: (m) => ('square' in m ? squareName(m.square) : null),
     title: () => t('Reversi'),
     goal: () => t('Trap the other player’s discs between yours to turn them your colour. Whoever has more discs at the end wins.'),
     firstHint: () => t('Black plays first.'),
@@ -127,11 +129,6 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
   },
   RulesSheet,
   matchRules,
-  /** The opponent's disc came last: after a pass the player may move twice running, so the turn alone doesn't say. */
-  theirMoveLast: (game, seat) => {
-    const last = game.moves.at(-1);
-    return !!last && last.color !== seat;
-  },
   ...reversi,
 };
 

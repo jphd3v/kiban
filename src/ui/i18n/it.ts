@@ -39,6 +39,7 @@ export const it: Readonly<Record<string, string>> = {
   Redo: 'Ripeti',
   Forward: 'Avanti',
   'First move': 'Prima mossa',
+  'Replay last move': 'Rivedi l’ultima mossa',
   'Last move': 'Ultima mossa',
   Latest: 'Ultima',
   'Looking back: move {n} of {total}': 'Guardi indietro: mossa {n} di {total}',

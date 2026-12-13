@@ -104,6 +104,7 @@ describe('Checkers', () => {
     expect(label(23)).toBe('23, empty, can move here');
     await square(23);
     expect(status()).toBe('Keep jumping: tap the next square.');
+    expect(screen.getByTestId('move-motion', { includeHiddenElements: true })).toBeTruthy();
     expect(label(14)).toBe('14, empty');
     expect(label(23)).toBe('23, black piece');
     expect(label(30)).toBe('30, empty, can move here');
@@ -117,6 +118,8 @@ describe('Checkers', () => {
     await square(23);
     await square(30);
     expect(label(30)).toBe('30, crowned black piece');
+    const [taken] = screen.getByTestId('move-motion', { includeHiddenElements: true }).props.children;
+    expect(taken).toHaveLength(2);
     expect(card('white')).toMatch(/^White, to play/);
     expect(card('black')).toBe('Black, taken: 6');
   });

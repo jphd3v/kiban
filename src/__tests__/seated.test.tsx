@@ -11,6 +11,7 @@ import type { GameId } from '../games/types';
 import { reporter } from '../report/install';
 import { loadFinished } from '../results/finished';
 import { useIdentity } from '../screens/useIdentity';
+import * as sound from '../ui/sound';
 import { ME, PEER } from './fakeSeated';
 import { freshPhone, GAMES, onPhone, props, settle, tap, type AnyFake, type Shell } from './seatedGames';
 
@@ -300,11 +301,19 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       expect(onLaunched).toHaveBeenCalled();
       expect(card(first)).toMatch(/^John Doe, to play/);
       expect(card(second)).toMatch(/^Jane Doe/);
+      const cue = jest.spyOn(sound, 'play');
       await moves(ME, gameId, 1);
       await settle();
+      expect(cue).not.toHaveBeenCalled();
       expect(card(second)).toMatch(/^Jane Doe, to play/);
       await moves(PEER, gameId, 2);
       await settle();
+      expect(cue).toHaveBeenCalledWith('turn');
+      expect(screen.getByTestId(`${id}-last-move`).props.accessibilityLabel).toMatch(/^Replay last move, /);
+      await act(async () => void fake.open(PEER, first));
+      await settle();
+      expect(cue).toHaveBeenCalledTimes(1);
+      cue.mockRestore();
       expect(card(first)).toMatch(/^John Doe, to play/);
       await tap(`${id}-options`);
       await tap('resign');

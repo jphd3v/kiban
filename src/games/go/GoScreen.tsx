@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Animated, BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formedTerritory, territoryRegions } from '../../go/count';
-import { Color, EMPTY, GameState } from '../../go/rules';
+import { Color, EMPTY, GameState, pointName } from '../../go/rules';
 import { Action, Opponent, reduce, Settings, startSession, botHandicap, botLevel, botNetOf, levelFor } from '../../go/session';
 import { botRating, rankName, withLevel } from '../../go/rating';
 import type { GameScreenProps } from '../types';
@@ -25,6 +25,8 @@ import { BOARD_EDGE, GoBoard } from './GoBoard';
 import { Button, IconButton } from '../../ui/Buttons';
 import { MenuFooter, TextLink } from '../../ui/Menu';
 import { HelpSheet } from './HelpSheet';
+import { LastMove } from '../../ui/LastMove';
+import { useForeground } from '../../ui/useLookBack';
 import { useReduceMotion } from '../../ui/motion';
 import { GuideSheet, OptionsMenu } from '../../ui/OptionsSheet';
 import { GoSettings } from './GoSettings';
@@ -55,6 +57,7 @@ export function GoScreen({
   connection: shellConnection,
   identity,
   launch,
+  covered,
   onLaunched,
   settings: shellSettings,
   onGames,
@@ -84,6 +87,7 @@ export function GoScreen({
   const [replacing, setReplacing] = useState<string | null>(null);
   const choosing = panel !== null && panel !== 'menu';
   const onBoard = !choosing;
+  const visible = useForeground() && !covered && !panel && !showGuide && !showRules && !shownPlayer;
   // The online game on screen, or null for the game on this phone.
   const [onlineId, setOnlineId] = useState(() => loadOnlineGame(accountId));
   useEffect(() => saveOnlineGame(accountId, onlineId), [accountId, onlineId]);
@@ -175,7 +179,7 @@ export function GoScreen({
             },
           }
         : null,
-    onScreen: onBoard,
+    onScreen: visible,
   });
   const { game, viewer, facing, canPlay, thinking, nameOf } = shown;
   const { settings } = session;
@@ -312,10 +316,11 @@ export function GoScreen({
     refusal: shown.refusal,
     gameKey: shownKey,
     viewer,
+    hidden: !!onlineId && !visible,
     chimeForOpponent: shown.chimeForOpponent,
     deferResult: countAnimated,
     undone: shown.undone,
-    arrival: shown.arrival,
+    arrival: visible ? shown.arrival : null,
     passedText: (c) => passedText(shown.who(c)),
     refusedText: shown.refusedText,
   });
@@ -509,9 +514,14 @@ export function GoScreen({
   );
   // Online, the other player's presence sits at the right of their card, or this phone's lost connection.
   const theirStatus = shown.reachable === null ? null : opponentStatus(shown.reachable, them, lobbyState);
+  const last = game.moves.at(-1);
+  const move = controls.replay && last && (
+    <LastMove id="go" text={last.kind === 'play' ? pointName(game.size, last.point) : t('Pass')} replay={controls.replay} />
+  );
   const opponentCard = (
     <View style={styles.topBarRow}>
       {card(top)}
+      {last?.color === top && move}
       {theirStatus && (
         <View style={styles.connection} testID="online-connection" accessible accessibilityLabel={theirStatus.text ?? t('Connected')}>
           <Ionicons
@@ -749,6 +759,7 @@ export function GoScreen({
                   onLayout={(e) => setYourCardHeight(e.nativeEvent.layout.height)}
                 >
                   {card(bottom)}
+                  {last?.color === bottom && move}
                 </View>
                 {textBand(null)}
               </>

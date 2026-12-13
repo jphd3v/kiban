@@ -1,9 +1,11 @@
 import { memo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 import { MoveTarget } from '../../ui/MoveTarget';
+import { Wood } from '../../ui/Wood';
 import { haptic } from '../../ui/haptics';
 import { t, type Language } from '../../ui/i18n';
+import { SetDown } from '../../ui/SetDown';
 import { Stone } from '../../ui/Stone';
 import { colors } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
@@ -81,6 +83,7 @@ export const Board = memo(function Board({
 
   const colorOf = (cell: Cell) => (cell === BLACK ? 'black' : 'white');
   const motion = useMoveMotion({
+    width,
     board,
     path: marks.moved,
     removed: marks.removed,
@@ -117,7 +120,7 @@ export const Board = memo(function Board({
       }}
     >
       <Svg width={width} height={width} pointerEvents="none">
-        <Rect x={0} y={0} width={width} height={width} rx={6} fill={colors.woodLight} />
+        <Wood width={width} height={width} />
         {lines.map(([c1, r1, c2, r2], i) => (
           <Line key={i} x1={at(c1)} y1={at(r1)} x2={at(c2)} y2={at(r2)} stroke={colors.grid} strokeWidth={2} />
         ))}
@@ -165,13 +168,10 @@ export const Board = memo(function Board({
             style={[styles.point, { left: at(column) - step / 2, top: at(row) - step / 2, width: step, height: step }]}
           >
             {color && (
-              <View style={[styles.piece, p === motion.hidden && styles.hidden]}>
-                <Stone
-                  color={color}
-                  size={pieceSize}
-                  drop={p === marks.last && !motion.still ? 0 : undefined}
-                  marked={p === marks.last && !mill.size}
-                />
+              <View style={[styles.piece, motion.hidden.includes(p) && styles.hidden]}>
+                <SetDown play={p === marks.last && !motion.still} size={pieceSize}>
+                  <Stone color={color} size={pieceSize} marked={p === marks.last && !mill.size} />
+                </SetDown>
               </View>
             )}
             {(removable.has(p) || p === marks.picked) && (

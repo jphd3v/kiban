@@ -5,11 +5,21 @@
  */
 import 'expo-sqlite/localStorage/install';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 /** How long the other player's last move takes to play again when the game comes on screen. */
 export const REPLAY_MS = 900;
 
 const SEEN_KEY = 'app.seenMoves';
+
+export function useForeground() {
+  const [active, setActive] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  return active;
+}
 
 /** How many moves of each online game the player has seen, by game id. */
 function seen(): Record<string, number> {
@@ -35,7 +45,7 @@ export interface LookBack {
   /** The moves the board shows. */
   shown: number;
   total: number;
-  /** The other player's last move is playing again: the board steps to it by itself. */
+  /** The last move is playing again: the board steps to it by itself. */
   replaying: boolean;
   /** A move came in while an earlier position was shown. */
   arrived: boolean;
@@ -45,6 +55,7 @@ export interface LookBack {
   toForward: () => void;
   toStart: () => void;
   toLatest: () => void;
+  replay: () => void;
 }
 
 /**
@@ -52,26 +63,33 @@ export interface LookBack {
  * before the latest and steps to it, once per move: for the other player's move the player hasn't seen.
  * The position looked at stays put when a move arrives.
  */
-export function useLookBack(id: string | null, total: number, replayLast = false): LookBack {
+export function useLookBack(id: string | null, total: number, replayLast = false, visible = true): LookBack {
   const [look, setLook] = useState<{ id: string; n: number | null; replay: boolean; seenTotal: number } | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  if (id !== opened) {
-    setOpened(id);
-    const unseen = !!id && replayLast && total > 0 && (seen()[id] ?? 0) < total;
-    setLook(id ? { id, n: unseen ? total - 1 : null, replay: unseen, seenTotal: total } : null);
-  }
   const mine = look && look.id === id ? look : null;
+  const watching = visible ? id : null;
+  if (watching !== opened) {
+    setOpened(watching);
+    // Covering the board must neither consume a move nor lose the position being studied.
+    if (watching && (mine?.n == null || mine.replay)) {
+      const unseen = replayLast && total > 0 && (seen()[watching] ?? 0) < total;
+      setLook({ id: watching, n: unseen ? total - 1 : null, replay: unseen, seenTotal: total });
+    }
+  } else if (watching && mine?.replay && total > mine.seenTotal) {
+    // A reply during replay needs the position immediately before that reply.
+    setLook({ ...mine, n: total - 1, seenTotal: total });
+  }
   const n = mine && mine.n !== null && mine.n < total ? mine.n : null;
   const replaying = !!mine?.replay && n !== null;
 
   useEffect(() => {
-    if (!replaying) return;
+    if (!watching || !replaying) return;
     const timer = setTimeout(() => setLook((l) => l && { ...l, n: null, replay: false }), REPLAY_MS);
     return () => clearTimeout(timer);
-  }, [replaying]);
+  }, [watching, replaying, total]);
   useEffect(() => {
-    if (id && n === null && total > 0) saveSeen(id, total);
-  }, [id, n, total]);
+    if (watching && n === null && total > 0) saveSeen(watching, total);
+  }, [watching, n, total]);
 
   const shown = n ?? total;
   const goTo = (to: number | null) => id && setLook({ id, n: to !== null && to < total ? to : null, replay: false, seenTotal: total });
@@ -87,5 +105,6 @@ export function useLookBack(id: string | null, total: number, replayLast = false
     toForward: () => goTo(shown + 1),
     toStart: () => goTo(0),
     toLatest: () => goTo(null),
+    replay: () => id && total > 0 && setLook({ id, n: total - 1, replay: true, seenTotal: total }),
   };
 }

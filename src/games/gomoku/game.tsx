@@ -13,7 +13,7 @@ import { PlayerCard } from './PlayerCard';
 import { RulesSheet } from './RulesSheet';
 import { botMove } from './rules/bot';
 import { styleOf, turnOfMove, turnsOf, valueOf } from './rules/style';
-import { newGame, play, replay, resign, RULES_VERSION, toText, type Color, type GameState } from './rules/rules';
+import { newGame, play, pointName, replay, resign, RULES_VERSION, toText, type Color, type GameState } from './rules/rules';
 
 export const gomoku = seatedParts<Color, GameRow, GomokuApi, GameState>('gomoku', GomokuApi, replay);
 
@@ -25,6 +25,7 @@ export const gomokuGame: SeatedGame<Color, number, GameState, GameRow> = {
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
   sound: (_, after) => (after.result?.reason === 'five' ? 'win' : 'stone'),
   words: {
+    notation: (m) => (m.kind === 'play' ? pointName(m.point) : null),
     title: () => t('Gomoku'),
     goal: () => t('Take turns placing stones. The first to make five in a row, across, down or diagonally, wins.'),
     firstHint: () => t('Black plays first.'),

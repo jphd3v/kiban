@@ -34,6 +34,7 @@ export interface Controls {
   redo?: Control & { label: string };
   /** Back to the latest move, while an online game shows an earlier one. */
   latest?: Control;
+  replay?: () => void;
   /** Cancelling an online game nobody has joined yet. */
   cancel?: Control;
 }
@@ -198,6 +199,7 @@ interface LookBack {
   back: Control;
   forward: Control;
   latest: () => void;
+  replay: () => void;
 }
 
 /** An online game, from this phone's seat. */
@@ -283,6 +285,7 @@ function onlineGame(d: {
       },
       undo: { label: t('Back'), ...look.back },
       redo: { label: t('Forward'), ...look.forward },
+      replay: !look.at && !online.busy && latest.phase === 'playing' && last && ready ? look.replay : undefined,
       latest: looking ? { enabled: true, run: look.latest } : undefined,
       again: rematch
         ? {
@@ -481,13 +484,19 @@ function useLookBack(online: OnlineMatch | null, onScreen: boolean): LookBack {
       last.color !== ready.you &&
       ready.turn !== 'over' &&
       (loadSeenMoves(watching) ?? 0) < total;
-    if (watching) setLook(unseen ? { id: watching, n: total - 1, replay: true, step: null, from: latest } : null);
+    if (watching && (n === null || replaying))
+      setLook(unseen ? { id: watching, n: total - 1, replay: true, step: null, from: latest } : null);
+  } else if (watching && replaying && mine?.from && total > mine.from.moves.length) {
+    setLook({ ...mine, n: total - 1, step: null, from: latest });
   }
   useEffect(() => {
-    if (!replaying) return;
-    const timer = setTimeout(() => setLook(null), REPLAY_MS);
+    if (!watching || !replaying) return;
+    const timer = setTimeout(
+      () => setLook((l) => (l?.step === 'back' ? { ...l, n: null, replay: false, step: 'forward' } : null)),
+      REPLAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [replaying]);
+  }, [watching, replaying, total]);
   useEffect(() => {
     if (watching && n === null) saveSeenMoves(watching, total);
   }, [watching, n, total]);
@@ -512,5 +521,6 @@ function useLookBack(online: OnlineMatch | null, onScreen: boolean): LookBack {
     back: { enabled: playing && !replaying && shown > 1, run: () => goTo(shown - 1, 'back') },
     forward: { enabled: n !== null && !replaying, run: () => goTo(shown + 1, 'forward') },
     latest: () => goTo(null, 'forward'),
+    replay: () => online && setLook({ id: online.id, n: total - 1, replay: true, step: 'back', from: latest }),
   };
 }

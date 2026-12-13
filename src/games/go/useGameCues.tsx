@@ -26,6 +26,8 @@ export function useGameCues(
     refusal?: object | null;
     /** Identifies the game shown; when it changes (opening another game), nothing plays. */
     gameKey?: string;
+    /** A move behind a menu or in the background plays on return to the board. */
+    hidden?: boolean;
     viewer: Color | null;
     chimeForOpponent?: boolean;
     /** The board counts a scored result first; the caller plays `resultCue` when it ends. */
@@ -44,7 +46,7 @@ export function useGameCues(
   const previous = useRef({ game, refusal: ctx.refusal ?? null, key: ctx.gameKey });
   const shake = useRef(new Animated.Value(0)).current;
   const [note, setNote] = useState<Note | null>(null);
-  const { refusal = null, viewer, chimeForOpponent, gameKey, deferResult, undone, arrival = null } = ctx;
+  const { refusal = null, viewer, chimeForOpponent, gameKey, hidden, deferResult, undone, arrival = null } = ctx;
   const passedText = useRef(ctx.passedText);
   passedText.current = ctx.passedText;
   const refusedText = useRef(ctx.refusedText);
@@ -56,7 +58,7 @@ export function useGameCues(
     // A note belongs to its game: kept, a board note mounted later (another layout) would show it again.
     const newGame = before.key !== gameKey || (game.moves.length === 0 && before.game.moves.length > 0);
     if (newGame) setNote(null);
-    if (before.key !== gameKey) return;
+    if (before.key !== gameKey || hidden) return;
     const refused = refusal !== null && refusal !== before.refusal;
     const cue = cueFor(before.game, game, { refused, viewer, chimeForOpponent, deferResult, undone });
     if (!cue) return;
@@ -77,7 +79,7 @@ export function useGameCues(
       }));
     const why = refused ? refusedText.current?.() : null;
     if (why) setNote((n) => ({ id: (n?.id ?? 0) + 1, text: why, warning: true }));
-  }, [game, refusal, viewer, chimeForOpponent, gameKey, deferResult, undone, reduceMotion, shake]);
+  }, [game, refusal, viewer, chimeForOpponent, gameKey, hidden, deferResult, undone, reduceMotion, shake]);
 
   // A move arriving while the player looks back changes nothing on the board, so it is heard and named instead.
   const lastArrival = useRef(arrival);

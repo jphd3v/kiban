@@ -15,7 +15,7 @@ import type { StatsSource } from '../types';
 
 /** A position, as far as the shared screen reads it. */
 export interface SeatedState<C extends string> {
-  moves: readonly unknown[];
+  moves: readonly { color: C; kind?: string }[];
   toPlay: C;
   result?: { winner: C | null; reason: string } | null;
 }
@@ -122,6 +122,8 @@ export interface SeatedGame<C extends string, T, G extends SeatedState<C>, Row e
   sound: (before: G, after: G, turn: T) => SoundName;
   words: {
     title: () => string;
+    /** The move in board coordinates. A resignation has no place on the board. */
+    notation: (move: G['moves'][number]) => string | null;
     goal: () => string;
     firstHint: () => string;
     /** The ways to play's side choice: You play Black. */
@@ -148,8 +150,6 @@ export interface SeatedGame<C extends string, T, G extends SeatedState<C>, Row e
   /** Its online play, for the shell; the screen reads its last load through it. */
   online: GameOnline<SeatedLoad<Row>>;
   matchRules: MatchRules<G>;
-  /** The opponent moved last in an online game: its move is replayed on opening. Default: the player is to move. */
-  theirMoveLast?: (game: G, seat: C) => boolean;
   stats: (source: StatsSource) => Promise<StatsLoad>;
   family: (source: StatsSource) => Promise<FamilyLoad>;
 }

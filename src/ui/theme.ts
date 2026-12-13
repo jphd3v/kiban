@@ -30,11 +30,11 @@ export const colors = {
    * The last move's squares, on light and dark wood: yellow-green, a hue the wood never has, so a marked
    * dark square can't pass for a light one, and pale enough to stay behind the pieces.
    */
-  lastLight: '#C5C144',
-  lastDark: '#B1A72A',
+  lastLight: '#E1DC77',
+  lastDark: '#B9B34C',
   /** The square of the piece the player has picked up: a deeper green than the last move's. */
-  pickedLight: '#97A957',
-  pickedDark: '#85923F',
+  pickedLight: '#A2BF6E',
+  pickedDark: '#79994F',
   grid: '#4A3117',
   coord: '#7C5631',
   /** Labels over the board that belong to neither player: amber, so they never read as a black or white stone's. */

@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, IconButton } from './Buttons';
 import { t } from './i18n';
+import { LastMove } from './LastMove';
 import { MenuFooter, TextLink } from './Menu';
 import { colors, fonts } from './theme';
 import type { LookBack } from './useLookBack';
@@ -13,6 +14,7 @@ export function GameBoardLayout({
   topTurn,
   top,
   bottom,
+  lastMove,
   options,
   farOptions,
   onGames,
@@ -34,6 +36,7 @@ export function GameBoardLayout({
   topTurn: boolean;
   top: ReactNode;
   bottom: ReactNode;
+  lastMove?: { top: boolean; text: string; replay?: () => void } | null;
   options: ReactNode;
   farOptions: ReactNode;
   /** Back to the Games screen. */
@@ -96,6 +99,7 @@ export function GameBoardLayout({
               ? t('Seen {n} h ago', { n: Math.round(minutes / 60) })
               : t('Seen {n} d ago', { n: Math.round(minutes / 1440) });
   const look = lookBack?.look;
+  const move = lastMove && <LastMove id={id} text={lastMove.text} replay={lastMove.replay} />;
   const earlier = !!look && look.n !== null && !look.replaying;
   const shownNotice = !earlier
     ? notice
@@ -133,6 +137,7 @@ export function GameBoardLayout({
         {!choices && (
           <View style={[styles.end, facing && styles.flipped]} testID={`${id}-top-player`}>
             {top}
+            {lastMove?.top && move}
             {presence && (
               <View style={styles.presence} accessible accessibilityLabel={presence} testID={`${id}-presence`}>
                 <Ionicons
@@ -152,7 +157,7 @@ export function GameBoardLayout({
           </View>
         )}
         <View style={styles.boardSlot}>
-          <View style={choices ? styles.dimBoard : undefined}>
+          <View style={[styles.board, !!choices && styles.dimBoard]}>
             {children}
             {earlier && <View pointerEvents="none" style={styles.lookingBack} testID={`${id}-looking-back`} />}
           </View>
@@ -165,6 +170,7 @@ export function GameBoardLayout({
         {!choices && (
           <View style={styles.end} testID={`${id}-bottom-player`}>
             {bottom}
+            {!lastMove?.top && move}
             {facing && options}
           </View>
         )}
@@ -262,6 +268,7 @@ const styles = StyleSheet.create({
   end: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 4, gap: 12 },
   flipped: { transform: [{ rotate: '180deg' }] },
   boardSlot: { alignSelf: 'stretch', alignItems: 'center' },
+  board: { borderRadius: 8, elevation: 8, shadowColor: '#000' },
   dimBoard: { opacity: 0.2 },
   lookingBack: {
     ...StyleSheet.absoluteFill,

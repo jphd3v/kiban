@@ -24,6 +24,12 @@ export const PieceView = memo(function PieceView({
   const color = colorOf(piece) ?? 'red';
   return (
     <View pointerEvents="none" style={[{ width: size, height: size }, turned && styles.turned]}>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: size / 2, backgroundColor: 'rgba(56, 22, 4, 0.32)', top: size * 0.06, bottom: -size * 0.04 },
+        ]}
+      />
       {look === 'pictures' ? (
         <SvgXml xml={pictureSvg(kindOf(piece), color)} width={size} height={size} />
       ) : (

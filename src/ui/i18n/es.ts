@@ -40,6 +40,7 @@ export const es: Readonly<Record<string, string>> = {
   Redo: 'Rehacer',
   Forward: 'Adelante',
   'First move': 'Primera jugada',
+  'Replay last move': 'Repetir la última jugada',
   'Last move': 'Última jugada',
   Latest: 'Última',
   'Looking back: move {n} of {total}': 'Mirando atrás: jugada {n} de {total}',

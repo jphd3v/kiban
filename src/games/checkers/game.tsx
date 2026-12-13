@@ -25,6 +25,7 @@ import {
   nextSquares,
   other,
   play,
+  squareName,
   replay,
   resign,
   toFen,
@@ -64,8 +65,14 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   bot: botTurnAt,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
+  // Let each jump land before the bot replies.
+  botDelay: (game) => {
+    const move = game.moves.at(-1);
+    return move && 'path' in move ? 560 + 320 * (move.path.length - 2) : 500;
+  },
   sound: (_, after, turn) => (after.result && after.result.winner !== null ? 'win' : jumped(turn.path).length > 0 ? 'capture' : 'stone'),
   words: {
+    notation: (m) => ('path' in m ? m.path.map(squareName).join(jumped(m.path).length ? ' × ' : ' → ') : null),
     title: () => t('Checkers'),
     goal: () => t('Jump over the other player’s pieces to take them. Take them all, or leave them no move, and you win.'),
     firstHint: () => t('Black plays first.'),
@@ -120,7 +127,7 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     const marks: BoardMarks = {
       picked: path ? path[path.length - 1] : null,
       targets: game && path ? nextSquares(game, path) : [],
-      last: lastMove && !('kind' in lastMove) ? lastMove.path : [],
+      last: building ? path : lastMove && !('kind' in lastMove) ? lastMove.path : [],
       jumped: path ? jumped(path) : [],
       mustJump: canAct && capturing && !path ? pieces : [],
     };

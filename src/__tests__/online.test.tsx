@@ -8,6 +8,7 @@ import { readable } from '../go/__tests__/records';
 import { MatchSync } from '../games/go/online/match';
 import { GameEvent, RULES_VERSION } from '../games/go/online/log';
 import { setLanguage } from '../ui/i18n';
+import * as sound from '../ui/sound';
 import { FakeOnline, G1, G2, ME, PEER } from './fakeOnline';
 
 /** Online games on the game screen, against a family server in memory and a second phone. */
@@ -538,6 +539,47 @@ describe('online', () => {
     await point('C3');
     await waitFor(() => expect(label('C3')).toMatch(/^C3, white stone, marked dead/));
     expect(mockServer.events.get(G1)!.at(-1)!.event).toMatchObject({ kind: 'mark', color: 'black', point: pointFromName(9, 'C3') });
+  });
+
+  it('plays a stone missed in the background once when the board is visible again', async () => {
+    const calls = jest.mocked(AppState.addEventListener).mock.calls;
+    const before = calls.length;
+    const appState = (s: AppStateStatus) => act(async () => calls.slice(before).forEach(([, listener]) => listener(s)));
+    await open();
+    const peer = await startGame();
+    await point('E5');
+    await waitFor(() => expect(label('E5')).toBe('E5, black stone'));
+    await appState('background');
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await peerDoes(peer, { kind: 'play', color: 'white', point: pointFromName(9, 'C3') });
+      await waitFor(() => expect(label('C3')).toBe('C3, white stone'));
+      expect(cue).not.toHaveBeenCalledWith('stone');
+      await appState('active');
+      expect(label('C3')).toBe('C3, empty');
+      await waitFor(() => expect(label('C3')).toBe('C3, white stone'));
+      expect(cue.mock.calls.filter(([name]) => name === 'stone')).toHaveLength(1);
+      await appState('background');
+      await appState('active');
+      expect(label('C3')).toBe('C3, white stone');
+    } finally {
+      cue.mockRestore();
+    }
+  });
+
+  it('replays a stone from the other player’s card without sending a move', async () => {
+    await open();
+    const peer = await startGame();
+    await point('E5');
+    await peerDoes(peer, { kind: 'play', color: 'white', point: pointFromName(9, 'C3') });
+    const replay = await screen.findByLabelText('Replay last move, C3');
+    const before = mockServer.events.get(G1)!.length;
+    await fireEvent.press(replay);
+    expect(label('C3')).toBe('C3, empty');
+    await point('D4');
+    expect(label('D4')).toBe('D4, empty');
+    await waitFor(() => expect(label('C3')).toBe('C3, white stone'));
+    expect(mockServer.events.get(G1)).toHaveLength(before);
   });
 
   it('Back and Forward look through the played moves, a tap returns to the latest, and nothing is sent', async () => {

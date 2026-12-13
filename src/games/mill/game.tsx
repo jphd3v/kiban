@@ -23,6 +23,7 @@ import {
   phaseOf,
   play,
   removable,
+  pointName,
   replay,
   resign,
   step,
@@ -54,6 +55,11 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
   sound: (_, after, turn) => (after.result && after.result.winner !== null ? 'win' : turn.remove !== undefined ? 'capture' : 'stone'),
   words: {
+    notation: (m) => {
+      if (m.kind === 'resign') return null;
+      const move = m.kind === 'move' ? `${pointName(m.from)} → ${pointName(m.to)}` : pointName(m.to);
+      return m.remove === undefined ? move : `${move} × ${pointName(m.remove)}`;
+    },
     title: () => t('Nine Men’s Morris'),
     goal: () => t('Make a row of three, a mill, to take one of the other player’s pieces. Leave them two pieces, or no move, and you win.'),
     firstHint: () => t('White plays first.'),

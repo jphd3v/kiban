@@ -83,6 +83,7 @@ export const Board = memo(function Board({
   const targets = new Set(marks.targets);
   const draw = (piece: Piece) => <PieceView piece={piece} size={step} turned={turned === colorOf(piece)} />;
   const motion = useMoveMotion({
+    width,
     board,
     path: marks.last,
     empty: EMPTY,
@@ -137,7 +138,7 @@ export const Board = memo(function Board({
               <View style={[styles.mustJump, { width: step * 0.96, height: step * 0.96, borderRadius: step * 0.48 }]} />
             )}
             {piece !== EMPTY && (
-              <View style={[styles.piece, s === motion.hidden && styles.hidden]}>
+              <View style={[styles.piece, motion.hidden.includes(s) && styles.hidden]}>
                 <PieceView piece={piece} size={step} turned={turned === colorOf(piece)} dim={jumped.has(s)} />
               </View>
             )}

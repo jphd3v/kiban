@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
-import { colors } from '../../ui/theme';
+import { SetDown } from '../../ui/SetDown';
 import { DiscView } from './DiscView';
 import { EMPTY, SQUARES, colOf, colorOf, rowOf, squareName, type Color, type Disc } from './rules/rules';
 
@@ -17,44 +17,50 @@ export interface BoardMarks {
   last: number | null;
 }
 
-const FELT = '#2F7A4B';
-const LINE = '#1C4F2F';
+const LINE = '#15452F';
 /** A disc turning over: it narrows to an edge, changes colour there, and widens again. */
 const FLIP_MS = 220;
 /** A flipped disc one square further from the disc played starts turning this much later. */
-const RIPPLE_MS = 70;
+const RIPPLE_MS = 52;
 
 const DISC_NAMES = { black: phrase('black disc'), white: phrase('white disc') };
 
 /**
  * A square's disc. When its colour changes it turns over, starting `delay` after the change, so the
- * discs a move flips turn one after another outward from it; a new disc simply appears. The turn is
+ * discs a move flips turn one after another outward from it; the placed disc lands first. The turn is
  * one animation from start to end, the old and new colours stacked and swapped at the edge, so
  * nothing re-renders partway; and only a turn still running is stopped, because `stop` stops every
  * animation on the value.
  */
-function SquareDisc({ color, size, delay, still }: { color: Color; size: number; delay: number; still: boolean }) {
+function SquareDisc({ color, size, delay, still, placed }: { color: Color; size: number; delay: number; still: boolean; placed: boolean }) {
   const [from, setFrom] = useState(color);
-  const turn = useRef(new Animated.Value(1)).current;
+  const turn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (from === color) return;
     if (still) {
-      turn.setValue(1);
       setFrom(color);
       return;
     }
     let running = true;
     turn.setValue(0);
-    Animated.timing(turn, { toValue: 1, duration: FLIP_MS, delay, easing: Easing.linear, useNativeDriver: true }).start(() => {
+    const animation = Animated.timing(turn, { toValue: 1, duration: FLIP_MS, delay, easing: Easing.linear, useNativeDriver: true });
+    animation.start(({ finished }) => {
       running = false;
-      setFrom(color);
+      if (finished) setFrom(color);
     });
     return () => {
       if (running) turn.stopAnimation();
     };
   }, [color, from, delay, still, turn]);
-  if (from === color || still) return <DiscView color={color} size={size} />;
-  const width = turn.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.05, 1] });
+  if (from === color || still) {
+    const disc = <DiscView color={color} size={size} marked={placed} />;
+    return (
+      <SetDown play={placed && !still} size={size}>
+        {disc}
+      </SetDown>
+    );
+  }
+  const width = turn.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 0.76, 0.09, 0.76, 1] });
   const lift = turn.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -size * 0.09, 0] });
   const before = turn.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0] });
   const after = turn.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [0, 0, 1, 1] });
@@ -113,7 +119,9 @@ export const Board = memo(function Board({
   const squares = [...Array(SQUARES).keys()];
   const lines = [...Array(9).keys()];
   const delayOf = (s: number) =>
-    marks.last === null ? 0 : (Math.max(Math.abs(rowOf(s) - rowOf(marks.last)), Math.abs(colOf(s) - colOf(marks.last))) - 1) * RIPPLE_MS;
+    marks.last === null || marks.last === s
+      ? 0
+      : 100 + (Math.max(Math.abs(rowOf(s) - rowOf(marks.last)), Math.abs(colOf(s) - colOf(marks.last))) - 1) * RIPPLE_MS;
   const dot = marks.toPlay === 'black' ? styles.dotBlack : styles.dotWhite;
 
   return (
@@ -132,7 +140,15 @@ export const Board = memo(function Board({
       }}
     >
       <Svg width={width} height={width} pointerEvents="none">
-        <Rect x={0} y={0} width={width} height={width} fill={FELT} />
+        <Defs>
+          <RadialGradient id="felt" cx="42%" cy="34%" r="80%">
+            <Stop offset="0" stopColor="#438F61" />
+            <Stop offset="0.78" stopColor="#286B49" />
+            <Stop offset="1" stopColor="#205537" />
+          </RadialGradient>
+        </Defs>
+        <Rect width={width} height={width} fill="url(#felt)" />
+        <Rect x={2} y={2} width={width - 4} height={width - 4} fill="none" stroke="#BADCA0" strokeOpacity={0.45} />
         {lines.map((i) => (
           <Line key={`h${i}`} x1={0} y1={i * step} x2={width} y2={i * step} stroke={LINE} strokeWidth={i % 8 === 0 ? 3 : 1.5} />
         ))}
@@ -161,9 +177,8 @@ export const Board = memo(function Board({
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && enabled && onTap(s)}
             style={[styles.square, { left: colOf(s) * step, top: rowOf(s) * step, width: step, height: step }]}
           >
-            {color && <SquareDisc color={color} size={step * 0.96} delay={delayOf(s)} still={still} />}
+            {color && <SquareDisc color={color} size={step * 0.96} delay={delayOf(s)} still={still} placed={s === marks.last} />}
             {legal.has(s) && <View style={[dot, { width: step * 0.26, height: step * 0.26, borderRadius: step * 0.13 }]} />}
-            {s === marks.last && <View style={[styles.last, { width: step * 0.16, height: step * 0.16, borderRadius: step * 0.08 }]} />}
           </View>
         );
       })}
@@ -175,5 +190,4 @@ const styles = StyleSheet.create({
   square: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   dotBlack: { position: 'absolute', backgroundColor: 'rgba(14, 12, 11, 0.55)' },
   dotWhite: { position: 'absolute', backgroundColor: 'rgba(246, 241, 230, 0.6)' },
-  last: { position: 'absolute', backgroundColor: colors.danger },
 });

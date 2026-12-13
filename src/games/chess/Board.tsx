@@ -96,10 +96,12 @@ export const Board = memo(function Board({
   };
 
   const targets = new Set(marks.targets);
-  const draw = (piece: Piece) => <PieceView piece={piece} size={step} turned={turnBlack && colorOf(piece) === 'black'} />;
+  const draw = (piece: Piece) => <PieceView piece={piece} size={step * 0.92} turned={turnBlack && colorOf(piece) === 'black'} />;
   const motion = useMoveMotion({
+    width,
     board,
     path: marks.last,
+    glide: true,
     empty: EMPTY,
     side: colorOf,
     cell: (s) => ({ x: placeOf(s).column * step, y: placeOf(s).row * step }),
@@ -126,6 +128,8 @@ export const Board = memo(function Board({
       {board.map((piece, s) => {
         const { column, row } = placeOf(s);
         const name = squareName(s);
+        const dark = (column + row) % 2 === 1 && s !== marks.picked && !marks.last.includes(s);
+        const coord = { fontSize: step * 0.2, color: dark ? '#FFF0D0' : colors.grid };
         const notes = [
           piece === EMPTY ? t('empty') : pieceLabel(piece),
           s === marks.check ? t('in check') : null,
@@ -144,10 +148,10 @@ export const Board = memo(function Board({
             style={[styles.square, { left: column * step, top: row * step, width: step, height: step }]}
           >
             {s === marks.check && <View style={[styles.check, { width: step * 0.94, height: step * 0.94, borderRadius: step * 0.47 }]} />}
-            {piece !== EMPTY && <View style={[styles.piece, s === motion.hidden && styles.hidden]}>{draw(piece)}</View>}
+            {piece !== EMPTY && <View style={[styles.piece, motion.hidden.includes(s) && styles.hidden]}>{draw(piece)}</View>}
             {targets.has(s) && <MoveTarget step={step} capture={piece !== EMPTY} />}
-            {column === 0 && <Text style={[styles.rank, { fontSize: step * 0.2 }]}>{name[1]}</Text>}
-            {row === 7 && <Text style={[styles.file, { fontSize: step * 0.2 }]}>{name[0]}</Text>}
+            {column === 0 && <Text style={[styles.rank, coord]}>{name[1]}</Text>}
+            {row === 7 && <Text style={[styles.file, coord]}>{name[0]}</Text>}
           </View>
         );
       })}
@@ -162,6 +166,6 @@ const styles = StyleSheet.create({
   piece: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   hidden: { opacity: 0 },
   check: { position: 'absolute', borderWidth: 4, borderColor: colors.danger, backgroundColor: 'rgba(240, 110, 91, 0.35)' },
-  rank: { position: 'absolute', left: 3, top: 1, fontFamily: fonts.bold, color: colors.grid },
-  file: { position: 'absolute', right: 3, bottom: 0, fontFamily: fonts.bold, color: colors.grid },
+  rank: { position: 'absolute', left: 2, top: 0, fontFamily: fonts.bold },
+  file: { position: 'absolute', right: 2, bottom: 0, fontFamily: fonts.bold },
 });

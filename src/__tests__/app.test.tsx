@@ -1978,6 +1978,7 @@ it('places the players around the board and the guidance at the current face-to-
       topTurn
       top={<Text>Top</Text>}
       bottom={<Text>Bottom</Text>}
+      lastMove={{ top: false, text: 'a2 → a4' }}
       options={null}
       farOptions={null}
       notice="Choose a piece"
@@ -1990,6 +1991,7 @@ it('places the players around the board and the guidance at the current face-to-
   );
   expect(within(screen.getByTestId('table-top-player')).getByText('Top')).toBeTruthy();
   expect(within(screen.getByTestId('table-bottom-player')).getByText('Bottom')).toBeTruthy();
+  expect(within(screen.getByTestId('table-bottom-player')).getByLabelText('Last move, a2 → a4')).toBeTruthy();
   const area = screen.getByTestId('table-board-area');
   expect(within(screen.getByTestId('table-far-status')).getByTestId('table-status')).toBeTruthy();
   expect(area.children.indexOf(screen.getByTestId('table-far-status'))).toBeLessThan(
