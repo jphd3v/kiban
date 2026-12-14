@@ -292,6 +292,17 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       expect(status()).not.toBe('Loading game…');
     });
 
+    it('opens online play from the pause menu without starting a new game', async () => {
+      const onOnline = jest.fn();
+      await online({ onOnline });
+      await tap(`${id}-play-human`);
+      await tap(`${id}-options`);
+      await tap('options-online');
+      expect(onOnline).toHaveBeenCalledTimes(1);
+      await tap('options-resume');
+      expect(card(first)).toMatch(/to play/);
+    });
+
     it('opens the game a link or a notification names, follows the other player’s moves, and resigns it', async () => {
       const gameId = fake.open(PEER, second);
       fake.join(ME, gameId);

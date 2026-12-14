@@ -95,7 +95,7 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     status: matchStatus,
     moveNumber: (game) => game.fullmoves,
   },
-  boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.58),
+  boardWidth: (width, height, room) => Math.min(width - 16, room, height * 0.58),
   useBoard: function useChessBoard({ game, canAct, looking, onLatest, commit, you, facing, turnKey }) {
     /** The piece the player has picked to move. */
     const [pick, setPick] = useTurnState<number | null>(turnKey, null);

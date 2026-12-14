@@ -46,7 +46,7 @@ export const gomokuGame: SeatedGame<Color, number, GameState, GameRow> = {
     },
     status: matchStatus,
   },
-  boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.62),
+  boardWidth: (width, height, room) => Math.min(width - 16, room, height * 0.62),
   useBoard: ({ game, canAct, looking, onLatest, commit }) => ({
     board: (width) =>
       game && (

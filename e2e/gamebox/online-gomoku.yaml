@@ -27,7 +27,7 @@ appId: ${APP_ID}
     element: { id: 'hub-profile-done' }
     direction: DOWN
 - tapOn: { id: 'hub-profile-done' }
-# Nothing waits yet: the Games screen's one quiet line leads to the Online page.
+# The Online button says nothing is waiting until the invitation is accepted.
 - extendedWaitUntil:
     visible: { id: 'games-online' }
     timeout: 20000

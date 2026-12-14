@@ -70,8 +70,7 @@ export function GameRow(p: {
 }
 
 /**
- * The Games screen's online play: the invitations to the player and the games on their move, or one quiet line
- * when nothing waits. A row opens its board; Join joins first.
+ * Invitations to the player and games on their move. A row opens its board; Join joins first.
  */
 export function Inbox(p: {
   play: OnlinePlay;
@@ -79,18 +78,12 @@ export function Inbox(p: {
   avatarOf: (id: string | null) => string | null;
   now: number;
   onOpen: (game: string, id: string) => void;
-  onOnline: () => void;
 }) {
   const { play } = p;
-  if (play.inbox.length === 0) return <QuietLine text={t('No games waiting')} link={t('Online')} onPress={p.onOnline} />;
+  if (play.inbox.length === 0) return null;
   return (
     <View style={styles.inbox}>
-      <View style={styles.head}>
-        <Text style={styles.label}>{t('Waiting for you')}</Text>
-        <Pressable testID="games-online" accessibilityRole="button" onPress={p.onOnline} hitSlop={10}>
-          <Text style={styles.link}>{t('Online')} ›</Text>
-        </Pressable>
-      </View>
+      <Text style={styles.label}>{t('Waiting for you')}</Text>
       {play.problem && <Text style={styles.detail}>{play.problem}</Text>}
       {play.inbox.map((item) => {
         const title = t('{game} with {name}', { game: item.game.name, name: p.nameOf(item.other) ?? t('Opponent') });
@@ -128,27 +121,9 @@ export function Inbox(p: {
   );
 }
 
-/** One quiet line on the Games screen, with a link at its end; the whole line is the link. */
-export function QuietLine(p: { text: string; link: string; onPress: () => void }) {
-  return (
-    <Pressable
-      testID="games-online"
-      accessibilityRole="button"
-      accessibilityLabel={`${p.text}. ${p.link}`}
-      onPress={p.onPress}
-      style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}
-    >
-      <Text style={styles.quietText}>{p.text}</Text>
-      <Text style={styles.link}>{p.link} ›</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   inbox: { gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   label: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-  link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.accent },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -180,6 +155,4 @@ const styles = StyleSheet.create({
   actionPrimary: { backgroundColor: colors.accent },
   actionQuiet: { borderWidth: 1, borderColor: colors.border },
   actionText: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
-  quiet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
-  quietText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.textMuted },
 });

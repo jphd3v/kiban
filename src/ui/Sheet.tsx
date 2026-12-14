@@ -61,16 +61,17 @@ export function Sheet({ visible, title, onClose, from = 'bottom', children, test
           ]}
         >
           {!top && <View style={styles.handle} />}
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, top ? styles.menuInset : styles.inset]}>
             {title ? <Text style={styles.title}>{title}</Text> : <View />}
-            <IconButton label={t('Close')} icon="close" testID="sheet-close" size={38} onPress={onClose} />
+            <IconButton label={t('Close')} icon="close" testID="sheet-close" size={44} onPress={onClose} />
           </View>
           <ScrollView
             key={visible ? 'open' : 'closed'}
             ref={scrollRef}
+            contentContainerStyle={top ? styles.menuInset : styles.inset}
             keyboardShouldPersistTaps="handled"
             bounces={false}
-            showsVerticalScrollIndicator={false}
+            persistentScrollbar
           >
             {children}
           </ScrollView>
@@ -89,12 +90,13 @@ const styles = StyleSheet.create({
     maxWidth: 540,
     width: '100%',
     alignSelf: 'center',
-    backgroundColor: 'rgba(28, 23, 18, 0.88)',
+    backgroundColor: colors.surfaceSunken,
     borderLeftWidth: 1.5,
     borderRightWidth: 1.5,
     borderColor: 'rgba(239, 168, 56, 0.25)',
-    paddingHorizontal: 22,
   },
+  inset: { paddingHorizontal: 22 },
+  menuInset: { paddingHorizontal: 20 },
   sheetBottom: {
     borderTopWidth: 1.5,
     borderTopLeftRadius: radius.lg,
@@ -105,7 +107,6 @@ const styles = StyleSheet.create({
   sheetTop: {
     maxHeight: '92%',
     backgroundColor: colors.background,
-    paddingHorizontal: 20,
     borderBottomWidth: 1.5,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,

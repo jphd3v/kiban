@@ -10,8 +10,8 @@ import { ShipporiMincho_800ExtraBold } from '@expo-google-fonts/shippori-mincho/
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { build, versionLabel } from './src/config';
 import { destinationOf, GAMES, gameEntry, ONLINE_GAMES } from './src/games/registry';
@@ -23,7 +23,7 @@ import { sendReports, useReportSending } from './src/account/reports';
 import { canPinShortcuts, pinShortcut, setShortcuts } from './modules/shortcuts';
 import { OnlinePage } from './src/screens/OnlinePage';
 import { GamesScreen } from './src/screens/GamesScreen';
-import { Inbox, QuietLine } from './src/screens/Inbox';
+import { Inbox } from './src/screens/Inbox';
 import { useOnlinePlay } from './src/screens/useOnlinePlay';
 import { usePresence } from './src/net/usePresence';
 import { PushPage } from './src/screens/PushPage';
@@ -40,6 +40,7 @@ import { useIdentity } from './src/screens/useIdentity';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { FeedbackSheet } from './src/ui/FeedbackSheet';
 import { byName, t } from './src/ui/i18n';
+import { useReduceMotion } from './src/ui/motion';
 import { colors } from './src/ui/theme';
 import { GuideSheet, OpenAtSection, Section, SoundRows } from './src/ui/OptionsSheet';
 import { loadOpenAt, loadPushAsked, loadPushNote, saveOpenAt, savePushAsked } from './src/ui/prefs';
@@ -47,6 +48,29 @@ import { useAppChoices, usePref } from './src/ui/usePrefs';
 import { loadSounds } from './src/ui/sound';
 
 loadSounds();
+
+function MenuPage({ children }: { children: ReactNode }) {
+  const still = useReduceMotion();
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (still) return enter.setValue(1);
+    const open = Animated.timing(enter, { toValue: 1, duration: 180, useNativeDriver: true });
+    open.start();
+    return () => open.stop();
+  }, [enter, still]);
+  return (
+    <SafeAreaView style={[StyleSheet.absoluteFill, styles.profileScreen]}>
+      <Animated.ScrollView
+        style={{ opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}
+        contentContainerStyle={styles.profileScroll}
+        persistentScrollbar
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </Animated.ScrollView>
+    </SafeAreaView>
+  );
+}
 
 const shortcut = (g: (typeof GAMES)[number]) => ({ id: g.id, label: t(g.name), icon: g.icon, link: `${build.scheme}://${g.id}` });
 
@@ -156,7 +180,7 @@ export default function App() {
   const profilePage = (
     <SafeAreaView style={styles.profileScreen}>
       <KeyboardAvoidingView behavior="padding" style={styles.profileKeyboard}>
-        <ScrollView contentContainerStyle={styles.profileScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.profileScroll} keyboardShouldPersistTaps="handled" persistentScrollbar>
           <ProfilePage
             account={account}
             canJoin={!!api}
@@ -183,6 +207,7 @@ export default function App() {
         {entry ? (
           <entry.Screen
             key={welcomed}
+            Emblem={entry.Emblem}
             account={account}
             connection={connection}
             identity={identity}
@@ -204,19 +229,19 @@ export default function App() {
             <GamesScreen
               games={listed.map((g) => ({ id: g.id, name: g.name, Emblem: g.Emblem, ...g.summary(account), ...onlineCounts(g.id) }))}
               intro={intro}
+              onStats={() => go({ type: 'stats', game: null })}
+              onOnline={api ? () => go({ type: 'online', game: null }) : undefined}
+              waiting={play?.inbox.length}
               inbox={
-                play ? (
+                play && (
                   <Inbox
                     play={play}
                     nameOf={(id) => identity.familyState?.nameOf(id)}
                     avatarOf={(id) => identity.familyState?.avatarOf(id) ?? null}
                     now={identity.familyState?.now() ?? Date.now()}
                     onOpen={openMatch}
-                    onOnline={() => go({ type: 'online', game: null })}
                   />
-                ) : api && (!identity.familyState || identity.familyState.me === null) ? (
-                  <QuietLine text={t('Play online with your family')} link={t('Join')} onPress={() => go({ type: 'online', game: null })} />
-                ) : null
+                )
               }
               onIntroDone={() => go({ type: 'splashDone' })}
               onRefresh={refreshFamily}
@@ -254,79 +279,70 @@ export default function App() {
         {/* Opened from a game, from the player's own card, the profile lies over the game. */}
         {entry && profileOpen && <View style={StyleSheet.absoluteFill}>{profilePage}</View>}
         {statsAt && (
-          <SafeAreaView style={[StyleSheet.absoluteFill, styles.profileScreen]}>
-            <ScrollView contentContainerStyle={styles.profileScroll} showsVerticalScrollIndicator={false}>
-              <StatsPage
-                games={GAMES.map((g) => ({
-                  id: g.id,
-                  name: t(g.name),
-                  load: () => g.stats?.({ ...statsSource }) ?? Promise.resolve({ games: [] }),
-                  family: g.family && (() => g.family!(statsSource)),
-                  ownFit: g.ownFit,
-                  header: g.StatsHeader && <g.StatsHeader account={account} connection={connection} canJoin={!!api} identity={identity} />,
-                  list: g.StatsList && (
-                    <g.StatsList
-                      account={account}
-                      connection={connection}
-                      canJoin={!!api}
-                      identity={identity}
-                      // A finished game opens on its board at its result, in place of whatever Stats lay over.
-                      onOpen={(id) => go({ type: 'open', game: g.id, launch: { to: 'review', game: g.id, id } })}
-                    />
-                  ),
-                }))}
-                initial={statsAt.game}
-                // Opens in place of whatever Stats lay over: an online game as the server keeps it, any other from its record.
-                onOpen={(stat) => {
-                  const game = stat.game as GameId;
-                  go({ type: 'open', game, launch: { to: stat.mode === 'online' ? 'match' : 'review', game, id: stat.id } });
-                }}
-                family={familyOfStats}
-                nameOf={(id) => identity.familyState?.nameOf(id)}
-                onBack={() => go({ type: 'close', page: 'stats' })}
-              />
-            </ScrollView>
-          </SafeAreaView>
+          <MenuPage>
+            <StatsPage
+              games={GAMES.map((g) => ({
+                id: g.id,
+                name: t(g.name),
+                load: () => g.stats?.({ ...statsSource }) ?? Promise.resolve({ games: [] }),
+                family: g.family && (() => g.family!(statsSource)),
+                ownFit: g.ownFit,
+                header: g.StatsHeader && <g.StatsHeader account={account} connection={connection} canJoin={!!api} identity={identity} />,
+                list: g.StatsList && (
+                  <g.StatsList
+                    account={account}
+                    connection={connection}
+                    canJoin={!!api}
+                    identity={identity}
+                    // A finished game opens on its board at its result, in place of whatever Stats lay over.
+                    onOpen={(id) => go({ type: 'open', game: g.id, launch: { to: 'review', game: g.id, id } })}
+                  />
+                ),
+              }))}
+              initial={statsAt.game}
+              // Opens in place of whatever Stats lay over: an online game as the server keeps it, any other from its record.
+              onOpen={(stat) => {
+                const game = stat.game as GameId;
+                go({ type: 'open', game, launch: { to: stat.mode === 'online' ? 'match' : 'review', game, id: stat.id } });
+              }}
+              family={familyOfStats}
+              nameOf={(id) => identity.familyState?.nameOf(id)}
+              onBack={() => go({ type: 'close', page: 'stats' })}
+            />
+          </MenuPage>
         )}
         {onlineAt && (
-          <SafeAreaView style={[StyleSheet.absoluteFill, styles.profileScreen]}>
-            {/* The sign-in and family code fields: a tap on their buttons acts at once, rather than first closing the keyboard. */}
-            <ScrollView
-              contentContainerStyle={styles.profileScroll}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <OnlinePage
-                play={play}
-                picked={onlineAt.game}
-                onPick={(game) => go({ type: 'online', game })}
-                people={(identity.familyState?.people ?? []).map((x) => ({
-                  id: x.id,
-                  name: x.name,
-                  avatar: x.avatar,
-                  lastSeenAt: x.last_seen_at,
-                  joinedAt: x.created_at,
-                  online: !!identity.familyState?.isOnline(x.id),
-                }))}
-                nameOf={(id) => identity.familyState?.nameOf(id)}
-                now={identity.familyState?.now() ?? Date.now()}
-                facts={{
-                  games: GAMES.flatMap((g) => (g.family ? [{ id: g.id, family: () => g.family!(statsSource) }] : [])),
-                  gameName: (id) => t(gameEntry(id)?.name ?? id),
-                }}
-                onOpen={openMatch}
-                push={{ permission: push.permission, onTurnOn: () => void push.turnOn() }}
-                onBack={() => go({ type: 'close', page: 'online' })}
-                setup={
-                  <OnlineSetup
-                    account={account}
-                    family={identity.me ? { member: true } : { member: false, problem: identity.joinProblem }}
-                    onJoin={identity.joinFromProfile}
-                  />
-                }
-              />
-            </ScrollView>
-          </SafeAreaView>
+          <MenuPage>
+            <OnlinePage
+              play={play}
+              picked={onlineAt.game}
+              onPick={(game) => go({ type: 'online', game })}
+              people={(identity.familyState?.people ?? []).map((x) => ({
+                id: x.id,
+                name: x.name,
+                avatar: x.avatar,
+                lastSeenAt: x.last_seen_at,
+                joinedAt: x.created_at,
+                online: !!identity.familyState?.isOnline(x.id),
+              }))}
+              nameOf={(id) => identity.familyState?.nameOf(id)}
+              now={identity.familyState?.now() ?? Date.now()}
+              facts={{
+                games: GAMES.flatMap((g) => (g.family ? [{ id: g.id, family: () => g.family!(statsSource) }] : [])),
+                gameName: (id) => t(gameEntry(id)?.name ?? id),
+              }}
+              onOpen={openMatch}
+              push={{ permission: push.permission, onTurnOn: () => void push.turnOn() }}
+              onBack={() => go({ type: 'close', page: 'online' })}
+              setup={
+                <OnlineSetup
+                  account={account}
+                  family={identity.me ? { member: true } : { member: false, problem: identity.joinProblem }}
+                  onJoin={identity.joinFromProfile}
+                />
+              }
+            />
+          </MenuPage>
         )}
         {askPush && (
           <PushPage

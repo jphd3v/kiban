@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Animated, BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formedTerritory, territoryRegions } from '../../go/count';
 import { Color, EMPTY, GameState, pointName } from '../../go/rules';
@@ -23,7 +23,7 @@ import { language as currentLanguage, t } from '../../ui/i18n';
 import { resultCue } from './cues';
 import { BOARD_EDGE, GoBoard } from './GoBoard';
 import { Button, IconButton } from '../../ui/Buttons';
-import { MenuFooter, TextLink } from '../../ui/Menu';
+import { GameMenu, MenuFooter, TextLink } from '../../ui/Menu';
 import { HelpSheet } from './HelpSheet';
 import { LastMove } from '../../ui/LastMove';
 import { useForeground } from '../../ui/useLookBack';
@@ -53,6 +53,8 @@ import { BoardNote, useGameCues } from './useGameCues';
 import { humanNetAvailable, netAvailable } from '../../../modules/go-net';
 
 export function GoScreen({
+  Emblem,
+  hasBackend,
   account,
   connection: shellConnection,
   identity,
@@ -86,6 +88,7 @@ export function GoScreen({
   // An online game opened from outside Go, waiting for the player to give up the unfinished game on this phone.
   const [replacing, setReplacing] = useState<string | null>(null);
   const choosing = panel !== null && panel !== 'menu';
+  const settingUp = panel === 'ai' || panel === 'human';
   const onBoard = !choosing;
   const visible = useForeground() && !covered && !panel && !showGuide && !showRules && !shownPlayer;
   // The online game on screen, or null for the game on this phone.
@@ -121,7 +124,7 @@ export function GoScreen({
     startChoices: prefs.startFor,
   });
   const ranks = showRanks;
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
   const online = useOnlineMatch(connection, onlineId, me?.id ?? null, {
@@ -217,9 +220,8 @@ export function GoScreen({
   // Against the bot or online, both cards sit in the same area as the board: theirs above it, yours below.
   const [theirCardHeight, setTheirCardHeight] = useState(0);
   const [yourCardHeight, setYourCardHeight] = useState(0);
-  const besideBoard = facing ? 2 * (FACING_GAP + TEXT_MIN) : 4 * FACING_GAP + theirCardHeight + yourCardHeight + TEXT_MIN;
-  // Without the Coach's advice there is nothing to make room for, so the cards and board sit in the middle while
-  // the game is played; once it stops, the board moves up to leave the marking, count and result their room.
+  const textHeight = TEXT_MIN * Math.max(1, fontScale);
+  const besideBoard = facing ? 2 * (FACING_GAP + 52 + 8 + textHeight) : 4 * FACING_GAP + theirCardHeight + yourCardHeight + textHeight;
   // The Coach reads the game with the bot's network, so its ideas stay out of games between family members.
   const hint = teaching && netAvailable && !onlineId && !reviewId;
   // The Coach on during the player's turn makes the game on this phone unrated, even if switched off later.
@@ -231,7 +233,7 @@ export function GoScreen({
     setKept,
     hint && canPlay && game.phase === 'playing',
   );
-  const centered = !facing && !hint && game.phase === 'playing';
+  const centered = !facing && !hint;
   const boardWidth = Math.max(0, Math.min(maxBoardWidth, boardArea - BOARD_EDGE - besideBoard));
   const needsConfirm = confirmMoves;
 
@@ -470,6 +472,7 @@ export function GoScreen({
       message={message}
       warning={shown.warning}
       result={result}
+      markingCard={end && game.phase === 'scoring' ? <View style={styles.facingEnd}>{card(end)}</View> : null}
       resultNote={
         botHere && coached
           ? { text: t('Played with the Coach: not rated') }
@@ -493,23 +496,21 @@ export function GoScreen({
       onIdea={showIdea}
       onFixDead={shown.fixDead}
       still={reduceMotion}
-      style={[styles.textBand, centered && styles.textBandCentered]}
+      style={[!end && styles.textBand, centered && styles.textBandCentered]}
     />
   );
   /** Face to face, each player's end: their card and their own buttons on one line. */
   const facingEnd = (c: Color) => (
     <View style={[styles.facingEnd, c === 'white' && styles.flipped]}>
       {card(c)}
-      {game.phase === 'playing' && !count.stepper && (
-        <FacingButtons
-          color={c}
-          toPlay={game.toPlay}
-          controls={controls}
-          guard={guard}
-          passOrWarn={passOrWarn}
-          onOptions={() => setPanel('menu')}
-        />
-      )}
+      <FacingButtons
+        color={c}
+        toPlay={game.toPlay}
+        controls={controls}
+        guard={guard}
+        passOrWarn={passOrWarn}
+        onOptions={() => setPanel('menu')}
+      />
     </View>
   );
   // Online, the other player's presence sits at the right of their card, or this phone's lost connection.
@@ -660,6 +661,7 @@ export function GoScreen({
       onClose={() => setPanel(null)}
       summary={gameSummary(shown.game.size, onlineId ? null : settings.opponent, shown.game.moves.length, reviewId ? undefined : against)}
       onSetup={(onlineId && !reviewId) || shown.newGame ? () => setPanel('home') : undefined}
+      onOnline={hasBackend ? onOnline : undefined}
       resignWarning={shown.resignWarning}
       onResign={() => {
         setPanel(null);
@@ -673,6 +675,18 @@ export function GoScreen({
     <GoChoices {...hub} view={panel} onView={setPanel} onOnline={() => onOnline?.()} />
   ) : null;
 
+  const controlRow = (
+    <GameControls
+      controls={controls}
+      count={count}
+      facing={facing}
+      toMarking={shown.fixDead}
+      guard={guard}
+      passOrWarn={passOrWarn}
+      onGuide={fromLatest(() => setShowGuide(true))}
+      onOptions={fromLatest(() => setPanel('menu'))}
+    />
+  );
   return (
     <SafeAreaView style={styles.screen}>
       {overBoard ? (
@@ -681,29 +695,26 @@ export function GoScreen({
           <View style={styles.menuRow}>
             <TextLink label={t('Games')} icon="arrow-back" testID="hub-games" onPress={onGames} />
           </View>
-          <Text style={styles.title}>{t('Go')}</Text>
-          {/* A setup needs the room more than the goal, which the ways to play already showed. */}
-          {panel !== 'ai' && panel !== 'human' && (
-            <Text style={styles.goal}>
-              {t('Take turns placing stones to surround empty points. Whoever surrounds more of the board wins.')}
-            </Text>
-          )}
+          {settingUp && <Text style={styles.title}>{t('Go')}</Text>}
           <View style={styles.boardArea} testID="board-area" onLayout={(e) => setBoardArea(e.nativeEvent.layout.height)}>
-            <View style={styles.dimBoard} pointerEvents="none">
+            <View
+              style={[styles.dimBoard, !settingUp && styles.withMenu]}
+              pointerEvents="none"
+              importantForAccessibility="no-hide-descendants"
+            >
               {board}
             </View>
             {/* A setup scrolls within itself, keeping Start at its foot; the shorter panels scroll here when they must. */}
-            {panel === 'ai' || panel === 'human' ? (
+            {settingUp ? (
               <View style={[StyleSheet.absoluteFill, styles.setupPanel]}>{overBoard}</View>
             ) : (
-              <ScrollView
-                style={StyleSheet.absoluteFill}
-                contentContainerStyle={styles.panel}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
+              <GameMenu
+                Emblem={Emblem}
+                title={t('Go')}
+                goal={t('Take turns placing stones to surround empty points. Whoever surrounds more of the board wins.')}
               >
                 {overBoard}
-              </ScrollView>
+              </GameMenu>
             )}
           </View>
           {/* Over a game, Rules and Settings open over the game itself, as ☰'s menu closes. */}
@@ -721,10 +732,7 @@ export function GoScreen({
           />
         </View>
       ) : (
-        <View style={[styles.content, facing && styles.contentFacing]}>
-          {/* From the count on, each end's score table names the players and their scores, so it takes the cards' room.
-              Stones taken off at the count still fly to where the card was. */}
-          {facing && game.phase !== 'over' && facingEnd('white')}
+        <View style={styles.content}>
           {!facing && (
             <View style={styles.menuRow}>
               <TextLink label={t('Games')} icon="arrow-back" testID="hub-games" onPress={fromLatest(onGames)} />
@@ -738,9 +746,15 @@ export function GoScreen({
           >
             {facing ? (
               <>
-                {textBand(top)}
+                <View style={styles.side}>
+                  {game.phase === 'playing' && facingEnd('white')}
+                  {textBand(top)}
+                </View>
                 {board}
-                {textBand(bottom)}
+                <View style={styles.side}>
+                  {textBand(bottom)}
+                  {game.phase === 'playing' ? facingEnd('black') : controlRow}
+                </View>
               </>
             ) : (
               <>
@@ -765,20 +779,7 @@ export function GoScreen({
               </>
             )}
           </View>
-          {facing && game.phase !== 'over' && facingEnd('black')}
-
-          {(!facing || game.phase !== 'playing') && (
-            <GameControls
-              controls={controls}
-              count={count}
-              facing={facing}
-              toMarking={shown.fixDead}
-              guard={guard}
-              passOrWarn={passOrWarn}
-              onGuide={fromLatest(() => setShowGuide(true))}
-              onOptions={fromLatest(() => setPanel('menu'))}
-            />
-          )}
+          {!facing && controlRow}
         </View>
       )}
 
@@ -850,6 +851,7 @@ const styles = StyleSheet.create({
   content: { flex: 1, paddingHorizontal: SCREEN_GUTTER, paddingTop: 6, paddingBottom: 10, gap: 8 },
   playerBay: {
     flexDirection: 'row',
+    minHeight: 48,
     width: '100%',
     alignSelf: 'center',
   },
@@ -866,7 +868,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: { fontFamily: fonts.heavy, fontSize: 32, color: colors.text, paddingHorizontal: 8 },
-  goal: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 23, color: colors.textMuted, paddingHorizontal: 8 },
+  withMenu: { marginTop: 80 },
   dimBoard: { opacity: 0.2 },
   replace: {
     marginHorizontal: 12,
@@ -879,7 +881,6 @@ const styles = StyleSheet.create({
   },
   replaceText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
   replaceRow: { flexDirection: 'row', gap: 10 },
-  panel: { flexGrow: 1, justifyContent: 'center', paddingVertical: 8 },
   setupPanel: { paddingVertical: 8 },
   // The menu has the top right corner of the screen to itself.
   menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -907,7 +908,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 12,
   },
-  contentFacing: { gap: 8 },
+  side: { flex: 1, gap: 8, alignSelf: 'stretch', paddingHorizontal: SCREEN_GUTTER - BOARD_GUTTER },
   flipped: { transform: [{ rotate: '180deg' }] },
   textBand: { paddingHorizontal: SCREEN_GUTTER },
   facingEnd: {
@@ -919,8 +920,8 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  // Without Teaching, a spacer above and the text below share the free height, centring the cards and board.
+  // Keep the same share of the free space for messages and the final score.
   boardAreaCentered: { justifyContent: 'flex-start' },
-  centerSpacer: { flex: 1 },
+  centerSpacer: { flex: 0.3 },
   textBandCentered: { minHeight: TEXT_MIN, justifyContent: 'flex-start' },
 });

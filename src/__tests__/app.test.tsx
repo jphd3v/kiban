@@ -139,6 +139,31 @@ beforeEach(() => {
 });
 
 describe('main menu', () => {
+  it('opens all stats directly from Games and returns without going through the profile', async () => {
+    await open();
+    await tap('hub-games');
+    await tap('games-stats');
+    expect(await screen.findByTestId('stats-all')).toBeTruthy();
+    await tap('stats-back');
+    expect(screen.getByTestId('games-go')).toBeTruthy();
+    expect(screen.queryByTestId('hub-player-name')).toBeNull();
+  });
+
+  it('does not change the bot level while scrolling over the slider', async () => {
+    await open();
+    await tap('hub-play-bot');
+    const level = botLevelShown();
+    const track = screen.getByTestId('hub-bot');
+    const touch = (pageY: number) => ({ nativeEvent: { pageX: 180, pageY } });
+    await fireEvent(track, 'responderGrant', touch(350));
+    await fireEvent(track, 'responderMove', touch(310));
+    await fireEvent(track, 'responderRelease', touch(250));
+    expect(botLevelShown()).toBe(level);
+    await fireEvent(track, 'responderGrant', touch(350));
+    await fireEvent(track, 'responderRelease', touch(350));
+    expect(botLevelShown()).toBeGreaterThan(level);
+  });
+
   it('starts a game against the bot, which replies; undo takes back both moves', async () => {
     await open();
     await start('bot');
@@ -1296,13 +1321,12 @@ describe('layout', () => {
     // The test window is 750 wide: the board fills it but for a 3 dp gutter on each side.
     await boardAreaHeight(900);
     expect(boardStyle()).toContainEqual({ width: 744, height: 750 });
-    // Shorter: the opponent's card above the board, your card and a band that keeps 46 dp below it, with 6 dp gaps
-    // (one more for the spacer that centres them when Teaching is off); the board's edge is 6 dp.
+    // With the test window's double-size text, two lines take 92 dp. There are four 6 dp gaps and a 6 dp board edge.
     const cardHeight = { nativeEvent: { layout: { x: 0, y: 0, width: 750, height: 48 } } };
     await fireEvent(screen.getByTestId('their-card'), 'layout', cardHeight);
     await fireEvent(screen.getByTestId('your-card'), 'layout', cardHeight);
     await boardAreaHeight(600);
-    expect(boardStyle()).toContainEqual({ width: 428, height: 434 });
+    expect(boardStyle()).toContainEqual({ width: 382, height: 388 });
   });
 
   it('on a tablet in portrait the board is full width too', async () => {
@@ -1319,11 +1343,19 @@ describe('layout', () => {
     }
   });
 
-  it('face to face, each end keeps room for its own message', async () => {
+  it('face to face, each end keeps room for its message through marking and the result', async () => {
     await open();
     await start('human');
-    await boardAreaHeight(600);
-    expect(boardStyle()).toContainEqual({ width: 490, height: 496 });
+    await boardAreaHeight(720);
+    const size = { width: 398, height: 404 };
+    expect(boardStyle()).toContainEqual(size);
+    await passAnyway('pass');
+    await passAnyway('pass-top');
+    expect(boardStyle()).toContainEqual(size);
+    await tap('accept');
+    await tap('count-skip');
+    expect(await screen.findByTestId('result-title-top')).toBeTruthy();
+    expect(boardStyle()).toContainEqual(size);
   });
 });
 
@@ -2026,9 +2058,9 @@ it('places the players around the board and the guidance at the current face-to-
   expect(area.children.indexOf(screen.getByTestId('table-far-status'))).toBeLessThan(
     area.children.indexOf(screen.getByTestId('table-top-player')),
   );
-  const farHeight = StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).height;
-  const nearHeight = StyleSheet.flatten(screen.getByTestId('table-near-status').props.style).height;
-  expect(farHeight).toBe(nearHeight);
+  const farSpace = StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).flex;
+  expect(farSpace).toBeGreaterThan(0);
+  expect(screen.getByTestId('table-near-status')).toHaveStyle({ flex: farSpace });
   await view.rerender(
     <GameBoardLayout
       id="table"
@@ -2050,6 +2082,6 @@ it('places the players around the board and the guidance at the current face-to-
   expect(within(screen.getByTestId('table-top-player')).getByTestId('capture-tally')).toBeTruthy();
   expect(within(screen.getByTestId('table-bottom-player')).queryByTestId('capture-tally')).toBeNull();
   expect(within(screen.getByTestId('table-near-status')).getByTestId('table-status')).toBeTruthy();
-  expect(StyleSheet.flatten(screen.getByTestId('table-far-status').props.style).height).toBe(farHeight);
-  expect(StyleSheet.flatten(screen.getByTestId('table-near-status').props.style).height).toBe(nearHeight);
+  expect(screen.getByTestId('table-far-status')).toHaveStyle({ flex: farSpace });
+  expect(screen.getByTestId('table-near-status')).toHaveStyle({ flex: farSpace });
 });

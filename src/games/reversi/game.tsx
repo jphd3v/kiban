@@ -108,7 +108,7 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
       return passed === 'black' ? t('Black has no move, so White plays again.') : t('White has no move, so Black plays again.');
     },
   },
-  boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.52),
+  boardWidth: (width, height, room) => Math.min(width - 16, room, height * 0.52),
   useBoard: function useReversiBoard({ game, canAct, looking, onLatest, commit, still }) {
     const legal = game && canAct ? legalSquares(game) : [];
     const marks: BoardMarks = { legal, toPlay: game?.toPlay ?? 'black', last: game ? lastSquare(game) : null };

@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, IconButton } from './Buttons';
 import { t } from './i18n';
 import { LastMove } from './LastMove';
-import { MenuFooter, TextLink } from './Menu';
+import { GameMenu, MenuFooter, TextLink } from './Menu';
 import { CaptureTally } from './SeatCard';
 import { colors, fonts } from './theme';
 import type { LookBack } from './useLookBack';
@@ -22,9 +22,12 @@ export function GameBoardLayout({
   onBack,
   title,
   goal,
+  Emblem,
   links,
   choices,
   notice,
+  finished,
+  onNewGame,
   loading,
   family,
   opponent,
@@ -48,11 +51,14 @@ export function GameBoardLayout({
   title?: string;
   /** The game's goal in a sentence, under the title. */
   goal?: string;
+  Emblem?: ComponentType<{ size: number }>;
   /** Rules and Settings, at the foot of the screen while ☰ gives way to the ways to play. */
   links?: { onRules: () => void; onStats?: () => void; onSettings: () => void };
   /** The ways to play, over the dimmed board. The cards and ☰ give way to them: nothing is being played. */
   choices?: ReactNode;
   notice: string | null;
+  finished?: boolean;
+  onNewGame?: () => void;
   /** The online game is being fetched: a spinner stands beside the notice. */
   loading?: boolean;
   family: {
@@ -108,18 +114,26 @@ export function GameBoardLayout({
     : look.arrived
       ? t('A new move came in. Tap Latest to see it.')
       : t('Looking back: move {n} of {total}', { n: look.shown, total: look.total });
-  const text = (
-    <Text style={styles.status} numberOfLines={facing ? 2 : undefined} testID={`${id}-status`} accessibilityLiveRegion="polite">
+  const result = finished && !earlier;
+  const text = (far: boolean) => (
+    <Text
+      style={[styles.status, result && styles.result]}
+      testID={far && result ? `${id}-status-top` : `${id}-status`}
+      accessibilityRole={result ? 'header' : undefined}
+      accessibilityLiveRegion={far && result ? 'none' : 'polite'}
+    >
       {shownNotice ?? ''}
     </Text>
   );
-  const status = loading ? (
-    <View style={styles.loading}>
-      <ActivityIndicator size="small" color={colors.accent} testID={`${id}-loading`} />
-      {text}
+  const status = (far: boolean) => (
+    <View style={[styles.statusSlot, far && styles.flipped]} testID={`${id}-${far ? 'far' : 'near'}-status`}>
+      {(result || !facing || far === topTurn) && (
+        <ScrollView key={result ? 'result' : 'notice'} contentContainerStyle={styles.message} persistentScrollbar>
+          {loading && <ActivityIndicator size="small" color={colors.accent} testID={`${id}-loading`} />}
+          {text(far)}
+        </ScrollView>
+      )}
     </View>
-  ) : (
-    text
   );
   return (
     <>
@@ -128,14 +142,8 @@ export function GameBoardLayout({
         <TextLink label={t('Games')} icon="arrow-back" testID={`${id}-games`} onPress={onGames} />
         {!facing && !choices && options}
       </View>
-      {choices && title && <Text style={styles.title}>{title}</Text>}
-      {choices && goal && <Text style={styles.goal}>{goal}</Text>}
-      <View style={styles.area} testID={`${id}-board-area`}>
-        {facing && (
-          <View style={[styles.statusSlot, styles.flipped]} testID={`${id}-far-status`}>
-            {topTurn && status}
-          </View>
-        )}
+      <View style={[styles.area, !!choices && styles.withMenu]} testID={`${id}-board-area`}>
+        {!choices && (facing ? status(true) : <View style={styles.spacer} />)}
         {!choices && (
           <View style={[styles.end, facing && styles.flipped]} testID={`${id}-top-player`}>
             <CaptureTally value={lastMove?.top ? tally : null}>{top}</CaptureTally>
@@ -159,15 +167,19 @@ export function GameBoardLayout({
           </View>
         )}
         <View style={styles.boardSlot}>
-          <View style={[styles.board, !!choices && styles.dimBoard]}>
+          <View
+            style={[styles.board, !!choices && styles.dimBoard]}
+            pointerEvents={choices ? 'none' : 'auto'}
+            importantForAccessibility={choices ? 'no-hide-descendants' : 'auto'}
+          >
             <CaptureTally value={tally}>{children}</CaptureTally>
             {earlier && <View pointerEvents="none" style={styles.lookingBack} testID={`${id}-looking-back`} />}
           </View>
         </View>
         {choices && (
-          <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={styles.choices} showsVerticalScrollIndicator={false}>
+          <GameMenu title={title} goal={goal} Emblem={Emblem}>
             {choices}
-          </ScrollView>
+          </GameMenu>
         )}
         {!choices && (
           <View style={styles.end} testID={`${id}-bottom-player`}>
@@ -176,8 +188,11 @@ export function GameBoardLayout({
             {facing && options}
           </View>
         )}
-        {!choices && !look && undo && (
-          <View style={styles.steps} testID={`${id}-steps`}>
+        {!choices && status(false)}
+      </View>
+      {!choices && (
+        <View style={styles.steps} testID={`${id}-steps`}>
+          {!look && undo && (
             <IconButton
               label={t('Undo')}
               icon="arrow-undo-outline"
@@ -187,69 +202,63 @@ export function GameBoardLayout({
               disabled={!undo.enabled}
               onPress={undo.run}
             />
-          </View>
-        )}
-        {!choices && look && (
-          <View style={styles.steps} testID={`${id}-steps`}>
-            {lookBack.onDone && (
+          )}
+          {look && (
+            <>
+              {lookBack.onDone && (
+                <IconButton
+                  label={t('First move')}
+                  icon="play-skip-back"
+                  testID={`${id}-start`}
+                  size={44}
+                  quiet
+                  disabled={!look.back}
+                  onPress={look.toStart}
+                />
+              )}
               <IconButton
-                label={t('First move')}
-                icon="play-skip-back"
-                testID={`${id}-start`}
+                label={t('Back')}
+                icon="play-back"
+                testID={`${id}-back`}
                 size={44}
                 quiet
                 disabled={!look.back}
-                onPress={look.toStart}
+                onPress={look.toBack}
               />
-            )}
-            <IconButton
-              label={t('Back')}
-              icon="play-back"
-              testID={`${id}-back`}
-              size={44}
-              quiet
-              disabled={!look.back}
-              onPress={look.toBack}
-            />
-            <IconButton
-              label={t('Forward')}
-              icon="play-forward"
-              testID={`${id}-forward`}
-              size={44}
-              quiet
-              disabled={!look.forward}
-              onPress={look.toForward}
-            />
-            {lookBack.onDone ? (
-              <>
-                <IconButton
-                  label={t('Last move')}
-                  icon="play-skip-forward"
-                  testID={`${id}-end`}
-                  size={44}
-                  quiet
-                  disabled={!look.forward}
-                  onPress={look.toLatest}
-                />
-                <Button label={t('Done')} icon="checkmark" testID={`${id}-review-done`} variant="primary" onPress={lookBack.onDone} />
-              </>
-            ) : (
-              earlier && (
-                <Button label={t('Latest')} icon="play-forward" testID={`${id}-latest`} variant="primary" onPress={look.toLatest} />
-              )
-            )}
-          </View>
-        )}
-        {/* Over the choices it would take the touches meant for their foot. */}
-        {!choices &&
-          (facing ? (
-            <View style={styles.statusSlot} testID={`${id}-near-status`}>
-              {!topTurn && status}
-            </View>
-          ) : (
-            status
-          ))}
-      </View>
+              <IconButton
+                label={t('Forward')}
+                icon="play-forward"
+                testID={`${id}-forward`}
+                size={44}
+                quiet
+                disabled={!look.forward}
+                onPress={look.toForward}
+              />
+              {lookBack.onDone ? (
+                <>
+                  <IconButton
+                    label={t('Last move')}
+                    icon="play-skip-forward"
+                    testID={`${id}-end`}
+                    size={44}
+                    quiet
+                    disabled={!look.forward}
+                    onPress={look.toLatest}
+                  />
+                  <Button label={t('Done')} icon="checkmark" testID={`${id}-review-done`} variant="primary" onPress={lookBack.onDone} />
+                </>
+              ) : (
+                earlier && (
+                  <Button label={t('Latest')} icon="play-forward" testID={`${id}-latest`} variant="primary" onPress={look.toLatest} />
+                )
+              )}
+            </>
+          )}
+          {onNewGame && !earlier && (
+            <Button label={t('New game')} icon="refresh" variant="primary" flex testID={`${id}-new-game`} onPress={onNewGame} />
+          )}
+        </View>
+      )}
       {choices && links && (
         <View style={styles.links}>
           <MenuFooter
@@ -279,22 +288,28 @@ const styles = StyleSheet.create({
     borderColor: colors.lookingBackEdge,
     backgroundColor: colors.lookingBack,
   },
-  steps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 4 },
-  goal: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 23, color: colors.textMuted, paddingHorizontal: 20, marginTop: 6 },
+  steps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    minHeight: 68,
+  },
+  withMenu: { paddingTop: 80, overflow: 'hidden' },
   links: { paddingBottom: 8 },
-  title: { fontFamily: fonts.heavy, fontSize: 32, color: colors.text, paddingHorizontal: 20, marginTop: 8 },
-  choices: { flexGrow: 1, justifyContent: 'center', paddingVertical: 8 },
-  statusSlot: { height: 38, alignSelf: 'stretch' },
+  spacer: { flex: 0.6 },
+  statusSlot: { flex: 1, alignSelf: 'stretch' },
+  message: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 8 },
   status: {
     fontFamily: fonts.semibold,
     fontSize: 14,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',
-    paddingHorizontal: 16,
-    minHeight: 38,
   },
-  loading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  result: { fontFamily: fonts.heavy, fontSize: 21, lineHeight: 28, color: colors.accent },
   presence: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   presenceText: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, flexShrink: 1 },
   offline: { color: colors.danger },

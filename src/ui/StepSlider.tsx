@@ -23,6 +23,7 @@ export function StepSlider(p: {
   testID: string;
 }) {
   const track = useRef<View>(null);
+  const drag = useRef<{ x: number; y: number; horizontal?: boolean }>({ x: 0, y: 0 });
   const [box, setBox] = useState({ left: 0, width: 0 });
   const span = Math.max(1, box.width - THUMB);
   const xOf = (step: number) => THUMB / 2 + ((step - 1) / (p.steps - 1)) * span;
@@ -51,10 +52,21 @@ export function StepSlider(p: {
           track.current?.measure((_x, _y, _w, _h, pageX) => setBox({ left: pageX, width }));
         }}
         onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={follow}
-        onResponderMove={follow}
+        onResponderTerminationRequest={() => !drag.current.horizontal}
+        onResponderGrant={({ nativeEvent }) => {
+          drag.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
+        }}
+        onResponderMove={(e) => {
+          // A vertical swipe belongs to the surrounding page, even when it starts on a stop.
+          const start = drag.current;
+          const dx = Math.abs(e.nativeEvent.pageX - start.x);
+          const dy = Math.abs(e.nativeEvent.pageY - start.y);
+          if (start.horizontal === undefined && Math.max(dx, dy) > 6) start.horizontal = dx > dy;
+          if (start.horizontal) follow(e);
+        }}
+        onResponderRelease={(e) => {
+          if (drag.current.horizontal !== false) follow(e);
+        }}
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={p.label}

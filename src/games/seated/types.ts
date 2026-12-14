@@ -143,8 +143,8 @@ export interface SeatedGame<C extends string, T, G extends SeatedState<C>, Row e
     /** The move number the menu shows. */
     moveNumber?: (game: G) => number;
   };
-  /** The board's width on a screen this size. */
-  boardWidth: (width: number, height: number) => number;
+  /** The board's width on a screen this size, within the height left by the players and controls. */
+  boardWidth: (width: number, height: number, room: number) => number;
   useBoard: (input: BoardInput<C, T, G>) => BoardView<C>;
   RulesSheet: ComponentType<{ visible: boolean; onClose: () => void }>;
   load: () => { saved: Saved<C>; game: G } | null;

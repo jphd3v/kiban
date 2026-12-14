@@ -126,7 +126,7 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     status: matchStatus,
     moveNumber: (game) => Math.ceil(game.moves.length / 2),
   },
-  boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.52),
+  boardWidth: (width, height, room) => Math.min(width - 16, room, height * 0.52),
   useBoard: function useCheckersBoard({ game, canAct, looking, onLatest, commit, you, facing, turnKey, playSounds, still }) {
     /** The turn being built: the piece's square, then each square it has landed on. */
     const [path, setPath] = useTurnState<number[] | null>(turnKey, null);

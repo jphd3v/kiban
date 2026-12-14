@@ -1,11 +1,53 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ComponentProps, ComponentType, ReactNode, useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AboutLine } from './AboutLine';
 import { t } from './i18n';
+import { useReduceMotion } from './motion';
 import { colors, fonts, radius } from './theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/** One scroll surface from the game's sketch through the last choice. */
+export function GameMenu({
+  title,
+  goal,
+  Emblem,
+  children,
+}: {
+  title?: string;
+  goal?: string;
+  Emblem?: ComponentType<{ size: number }>;
+  children: ReactNode;
+}) {
+  const still = useReduceMotion();
+  const scale = useRef(new Animated.Value(52 / 80)).current;
+  useEffect(() => {
+    if (still) return scale.setValue(1);
+    const grow = Animated.spring(scale, { toValue: 1, friction: 8, tension: 110, useNativeDriver: true });
+    grow.start();
+    return () => grow.stop();
+  }, [scale, still]);
+
+  return (
+    <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={styles.menu} persistentScrollbar keyboardShouldPersistTaps="handled">
+      <View style={styles.heading}>
+        {Emblem && (
+          <Animated.View importantForAccessibility="no-hide-descendants" style={{ transform: [{ scale }] }}>
+            <Emblem size={80} />
+          </Animated.View>
+        )}
+        <View style={styles.headingText}>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {goal && <Text style={styles.goal}>{goal}</Text>}
+        </View>
+      </View>
+      <View style={styles.choices}>{children}</View>
+    </ScrollView>
+  );
+}
 
 /** A large row that leads somewhere: the main menu's ways to play, the welcome's first choice, the game's ☰ menu. */
 /** `chevron` (on by default) marks a row that leads to another page; a row that acts in place goes without. */
@@ -91,7 +133,7 @@ export function GamesLink({ testID, onPress }: { testID: string; onPress: () => 
   );
 }
 
-/** The foot of the menus: Rules (when there are rules to show), Feedback (where it lives) and Settings, then the licence line when there is an `about` testID for it. */
+/** Games offers Feedback where each game offers Rules, followed by Stats and Settings. */
 export function MenuFooter(p: {
   onRules?: () => void;
   onStats?: () => void;
@@ -103,9 +145,6 @@ export function MenuFooter(p: {
     <View style={styles.footer}>
       <View style={styles.links}>
         {p.onRules && <TextLink label={t('Rules')} icon="help-circle-outline" testID={p.testIDs.rules ?? 'rules'} onPress={p.onRules} />}
-        {p.onStats && (
-          <TextLink label={t('Stats')} icon="stats-chart-outline" testID={p.testIDs.stats ?? 'stats-link'} onPress={p.onStats} />
-        )}
         {p.onFeedback && (
           <TextLink
             label={t('Feedback')}
@@ -113,6 +152,9 @@ export function MenuFooter(p: {
             testID={p.testIDs.feedback ?? 'feedback'}
             onPress={p.onFeedback}
           />
+        )}
+        {p.onStats && (
+          <TextLink label={t('Stats')} icon="stats-chart-outline" testID={p.testIDs.stats ?? 'stats-link'} onPress={p.onStats} />
         )}
         <TextLink label={t('Settings')} icon="options-outline" testID={p.testIDs.settings} onPress={p.onSettings} />
       </View>
@@ -122,6 +164,19 @@ export function MenuFooter(p: {
 }
 
 const styles = StyleSheet.create({
+  menu: { flexGrow: 1 },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    backgroundColor: colors.background,
+  },
+  choices: { flexGrow: 1, justifyContent: 'center', paddingVertical: 8 },
+  headingText: { flex: 1, gap: 4 },
+  title: { fontFamily: fonts.heavy, fontSize: 28, color: colors.text },
+  goal: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -149,7 +204,7 @@ const styles = StyleSheet.create({
   footer: { marginTop: 'auto', gap: 14 },
   // The link's own padding would push its arrow in from the menu's edge.
   gamesLink: { alignSelf: 'flex-start', marginLeft: -8, marginBottom: -8 },
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, rowGap: 8, marginTop: 8 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', rowGap: 4, marginTop: 4 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 8 },
   linkText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   pressed: { opacity: 0.7 },

@@ -494,7 +494,7 @@ describe('online play on the Games screen', () => {
     expect(screen.getByTestId('beta-launch-id')).toHaveTextContent('g1');
   });
 
-  it('says in one quiet line that nothing waits, which opens the Online page; back returns to the games', async () => {
+  it('shows what waits on the Online button; back returns to the games', async () => {
     family();
     mockOnline.beta.live = [];
     await render(<App />);

@@ -21,6 +21,7 @@ interface Props extends SettingsProps {
   summary?: string;
   /** New game: the main menu's setup for this kind of game, starting from its settings (Play online for an online game). */
   onSetup?: () => void;
+  onOnline?: () => void;
   /** What resigning would mean (e.g. "Resign? Black will lose this game."), or null when there is no game to resign. */
   resignWarning: string | null;
   onResign: () => void;
@@ -74,6 +75,8 @@ export function OptionsMenu(p: Omit<Props, 'visible'> & { visible?: boolean; ove
             onPress={p.onSetup}
           />,
         )}
+
+      {p.onOnline && dim(<MenuRow icon="globe-outline" title={t('Play online')} testID="options-online" onPress={p.onOnline} />)}
 
       {p.resignWarning !== null &&
         (confirmResign ? (

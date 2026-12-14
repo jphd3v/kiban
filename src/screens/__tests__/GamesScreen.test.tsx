@@ -18,6 +18,7 @@ it('offers one thing per game, with what waits for the player, and opens the one
         onOpen={onOpen}
         profile={{ name: 'Jane Doe', avatar: null }}
         onProfile={onProfile}
+        onStats={() => {}}
         onFeedback={() => {}}
         onSettings={() => {}}
       />
@@ -38,7 +39,7 @@ it('offers one thing per game, with what waits for the player, and opens the one
   expect(onOpen).toHaveBeenLastCalledWith('hex', null);
 });
 
-it('shows the player at the top, offers Feedback and Settings, and shows the version', async () => {
+it('shows the player at the top and puts Stats between Feedback and Settings above the version', async () => {
   const onProfile = jest.fn();
   const onFeedback = jest.fn();
   const onSettings = jest.fn();
@@ -49,6 +50,7 @@ it('shows the player at the top, offers Feedback and Settings, and shows the ver
         onOpen={() => {}}
         profile={{ name: 'Jane Doe', avatar: '🦉' }}
         onProfile={onProfile}
+        onStats={() => {}}
         onFeedback={onFeedback}
         onSettings={onSettings}
       />
@@ -57,6 +59,11 @@ it('shows the player at the top, offers Feedback and Settings, and shows the ver
   expect(screen.getByTestId('games-profile').props.accessibilityLabel).toBe('Profile');
   expect(screen.getByText('Jane Doe')).toBeTruthy();
   expect(screen.getByText('🦉')).toBeTruthy();
+  expect(screen.getAllByTestId(/^games-(feedback|stats|settings)$/).map((link) => link.props.accessibilityLabel)).toEqual([
+    'Feedback',
+    'Stats',
+    'Settings',
+  ]);
   await fireEvent.press(screen.getByTestId('games-profile'));
   await fireEvent.press(screen.getByTestId('games-feedback'));
   await fireEvent.press(screen.getByTestId('games-settings'));

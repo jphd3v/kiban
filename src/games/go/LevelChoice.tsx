@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   levelRowChosen: { backgroundColor: colors.accentSoft },
-  levelText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.textMuted },
+  levelText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.textMuted },
   levelTextChosen: { fontFamily: fonts.bold, color: colors.text },
   pressed: { opacity: 0.7 },
 });

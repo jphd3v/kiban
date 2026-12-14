@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   },
   // Face to face the band also holds the count's status and legend: header and both rows must fit beside them.
   cellCompact: { width: 44, fontSize: 12, lineHeight: 15 },
-  head: { fontSize: 11, lineHeight: 14 },
+  head: { fontSize: 11, lineHeight: 14, paddingLeft: 4 },
   headCompact: { fontSize: 10, lineHeight: 12 },
   adding: { color: colors.accent, fontFamily: fonts.bold },
   total: { fontFamily: fonts.heavy, color: colors.text },

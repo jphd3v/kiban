@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { invitationsText, yourMoveText } from '../ui/familyText';
 import { t } from '../ui/i18n';
-import { MenuFooter, MenuRow } from '../ui/Menu';
+import { CountBadge, MenuFooter, MenuRow } from '../ui/Menu';
 import { colors, fonts, radius } from '../ui/theme';
 import { GamesSplash } from './GamesSplash';
 
@@ -54,9 +54,13 @@ export function GamesScreen(p: {
   /** The player as the profile chip shows them: their animal, else a person, and their name. */
   profile: { name: string | null; avatar: string | null };
   onProfile: () => void;
+  onStats: () => void;
+  onOnline?: () => void;
+  /** Absent until the player joins the family. */
+  waiting?: number;
   onFeedback: () => void;
   onSettings: () => void;
-  /** Online play above the games: what waits for the player, or a line leading to the family. */
+  /** Invitations and games waiting for a move. */
   inbox?: ReactNode;
   /** Brings the online games' counts up to date; called each time the screen is shown. */
   onRefresh?: () => void;
@@ -70,9 +74,10 @@ export function GamesScreen(p: {
   // Where each row's sketch is, for the splash's sketches to fly into; the rows' own stay hidden until they land.
   const slots = useRef(new Map<string, View | null>()).current;
   const splash = !!p.intro;
+  const online = p.waiting === undefined ? t('Play online with your family') : t('Online');
   return (
     <View style={styles.frame}>
-      <View style={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Text style={styles.title}>{t('Games')}</Text>
           <Pressable
@@ -93,7 +98,24 @@ export function GamesScreen(p: {
             </Text>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.list}>
+        {p.onOnline && (
+          <Pressable
+            testID="games-online"
+            accessibilityRole="button"
+            accessibilityLabel={p.waiting ? `${online}, ${t('Waiting for you')}: ${p.waiting}` : undefined}
+            onPress={p.onOnline}
+            style={({ pressed }) => [styles.online, pressed && styles.pressed]}
+          >
+            <Ionicons name="globe-outline" size={24} color={colors.accent} />
+            <View style={styles.onlineText}>
+              <Text style={styles.onlineTitle}>{online}</Text>
+              {p.waiting === 0 && <Text style={styles.onlineDetail}>{t('No games waiting')}</Text>}
+            </View>
+            {!!p.waiting && <CountBadge count={p.waiting} testID="games-online-badge" />}
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </Pressable>
+        )}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.list} persistentScrollbar>
           {p.inbox}
           {p.games.map((g) => (
             <MenuRow
@@ -115,8 +137,9 @@ export function GamesScreen(p: {
         </ScrollView>
         <MenuFooter
           onFeedback={p.onFeedback}
+          onStats={p.onStats}
           onSettings={p.onSettings}
-          testIDs={{ feedback: 'games-feedback', settings: 'games-settings', about: 'games-about' }}
+          testIDs={{ feedback: 'games-feedback', stats: 'games-stats', settings: 'games-settings', about: 'games-about' }}
         />
       </View>
       {splash && <GamesSplash games={p.games} slots={slots} testID="games-splash" onClose={p.onIntroDone ?? (() => {})} />}
@@ -126,8 +149,8 @@ export function GamesScreen(p: {
 
 const styles = StyleSheet.create({
   frame: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16, gap: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  screen: { flex: 1, backgroundColor: colors.background, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16 },
   title: { fontFamily: fonts.bold, fontSize: 28, color: colors.text },
   // As Go's menu shows the player, so every menu has them in the same place.
   profile: {
@@ -143,7 +166,22 @@ const styles = StyleSheet.create({
   avatar: { fontSize: 18, lineHeight: 22 },
   profileText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text, flexShrink: 1 },
   pressed: { opacity: 0.7 },
-  list: { gap: 12 },
+  online: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    marginHorizontal: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
+  },
+  onlineText: { flex: 1 },
+  onlineTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
+  onlineDetail: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
+  scroll: { flex: 1 },
+  list: { paddingHorizontal: 16, gap: 10 },
   emblem: { width: EMBLEM, height: EMBLEM, marginVertical: -6 },
   hidden: { opacity: 0 },
 });

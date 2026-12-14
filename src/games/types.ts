@@ -37,6 +37,7 @@ export type LaunchDestination =
 
 /** What the shell hands the screen of the game a launch names. */
 export interface GameScreenProps {
+  Emblem?: GameEntry['Emblem'];
   account: Account | null;
   /** The account's connection to the backend, or null when signed out or without a server. */
   connection: Api | null;

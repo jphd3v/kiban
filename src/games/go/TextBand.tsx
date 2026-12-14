@@ -29,6 +29,7 @@ export function TextBand({
   message,
   warning,
   result,
+  markingCard,
   resultNote,
   count,
   nameOf,
@@ -49,6 +50,7 @@ export function TextBand({
   /** The message reports a problem. */
   warning: boolean;
   result: { title: string; subtitle: string } | null;
+  markingCard: ReactNode;
   resultNote: ResultNote | null;
   count: ReturnType<typeof useScoreCount>;
   nameOf: (c: Color) => string;
@@ -77,21 +79,17 @@ export function TextBand({
     );
   return (
     <View style={[styles.textBand, !!end && styles.textBandFacing, isTop && styles.flipped, style]}>
-      {!result && (yourTurn || game.phase !== 'playing' || !end) && message && (
-        <Text
-          style={[styles.status, warning && styles.statusWarning]}
-          testID={`status${suffix}`}
-          numberOfLines={3}
-          accessibilityLiveRegion="polite"
-        >
-          {message}
-        </Text>
-      )}
       <ScrollView
+        key={result ? 'result' : game.phase}
         style={styles.textScroll}
         contentContainerStyle={[styles.textScrollContent, !!end && styles.textBandFacing]}
-        showsVerticalScrollIndicator={false}
+        persistentScrollbar
       >
+        {!result && (yourTurn || game.phase !== 'playing' || !end) && message && (
+          <Text style={[styles.status, warning && styles.statusWarning]} testID={`status${suffix}`} accessibilityLiveRegion="polite">
+            {message}
+          </Text>
+        )}
         {result ? (
           <>
             <ResultPanel
@@ -129,6 +127,7 @@ export function TextBand({
                 )}
           </>
         )}
+        {markingCard}
       </ScrollView>
     </View>
   );

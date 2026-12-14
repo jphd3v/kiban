@@ -5,8 +5,8 @@
  * board (`SeatedGame`); everything else is the same in every seated game.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerSheet, type CardOf } from '../../account/PlayerSheet';
 import type { SeatedRow } from '../../net/seated';
 import { useMatch } from '../../net/useMatch';
@@ -15,7 +15,7 @@ import { reporter, useGameReport } from '../../report/install';
 import { countLearned, learnFrom, ownTurn, type OwnModel } from '../../learn/own';
 import { finishedRecord, keepFinished, keptGame, played, takeBackTo, type Player } from '../../results/finished';
 import { lessonsOf, ownBotOptions, setOwnBot, type OwnOptions } from '../../results/ownBot';
-import { Button, IconButton } from '../../ui/Buttons';
+import { IconButton } from '../../ui/Buttons';
 import { familyProblemText } from '../../ui/familyText';
 import { GameBoardLayout } from '../../ui/GameBoardLayout';
 import { GameChoices } from '../../ui/GameChoices';
@@ -48,6 +48,7 @@ const botsTurn = <C extends string>({ saved, game }: Session<C, SeatedState<C>>)
 
 export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row extends SeatedRow<C>>({
   game: def,
+  Emblem,
   account,
   connection,
   hasBackend,
@@ -89,8 +90,12 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   /** New game: the ways to play lie over the game on the board. */
   const [choosing, setChoosing] = useState(false);
   const [sheet, setSheet] = useState<'options' | 'settings' | 'rules' | null>(null);
-  const { width, height } = useWindowDimensions();
-  const boardWidth = Math.max(0, def.boardWidth(width, height));
+  const { width, height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Reserve the header, controls and a player card and legible result at each end, even before anyone wins.
+  const endHeight = Math.max(52, 12 + 36 * fontScale) + 36 * fontScale;
+  const room = height - insets.top - insets.bottom - 48 - 68 - 2 * endHeight;
+  const boardWidth = Math.max(0, def.boardWidth(width, height, room));
 
   const me = identity.me;
   /** Who the phone's player is, for the record of a game that ends. */
@@ -140,6 +145,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   latestUpdate.current = update;
 
   const openOnline = useCallback((x: string) => {
+    setSheet(null);
     setOnlineId(x);
     setChoosing(false);
   }, []);
@@ -395,7 +401,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     <IconButton label={t('Options')} icon="menu" testID={testID} size={44} quiet onPress={() => setSheet('options')} />
   );
   const onlineResign = match && match.seat && match.row.status === 'playing' ? match : null;
-  const over = onlineId ? !!match?.row.result : !!session?.game.result;
+  const over = onlineId ? !!match?.row.result && !matchProblem : !!local?.game.result;
 
   const onlineChoice = api
     ? { yourMove: load?.yourMove ?? 0, invitations: load?.invitations ?? 0, onOpen: () => onOnline?.() }
@@ -418,6 +424,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     <OptionsMenu
       over
       onClose={() => setSheet(null)}
+      onOnline={onlineChoice?.onOpen}
       summary={onlineId ? (match ? nameOf(match.row[other(match.seat ?? sides[0])]) : undefined) : session ? summary(session) : undefined}
       onSetup={() => {
         setSheet(null);
@@ -445,90 +452,85 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   return (
     <SafeAreaView style={styles.screen}>
       {(onlineId || game) && (
-        <>
-          <GameBoardLayout
-            id={id}
-            facing={!!facing}
-            topTurn={!!facing && game?.toPlay !== yourSide}
-            top={card(other(yourSide))}
-            bottom={card(yourSide)}
-            lastMove={
-              move && notation
-                ? {
-                    top: move.color !== yourSide,
-                    text: notation,
-                    replay: match && look.n === null ? look.replay : undefined,
+        <GameBoardLayout
+          id={id}
+          facing={!!facing}
+          topTurn={!!facing && game?.toPlay !== yourSide}
+          top={card(other(yourSide))}
+          bottom={card(yourSide)}
+          lastMove={
+            move && notation
+              ? {
+                  top: move.color !== yourSide,
+                  text: notation,
+                  replay: match && look.n === null ? look.replay : undefined,
+                }
+              : null
+          }
+          options={review ? null : optionsButton(`${id}-options`)}
+          farOptions={optionsButton(`${id}-options-${sides[1]}`)}
+          onGames={onGames}
+          onBack={menuOpen ? () => setSheet(null) : choosing ? () => setChoosing(false) : onGames}
+          title={words.title()}
+          goal={words.goal()}
+          Emblem={Emblem}
+          links={{
+            onRules: () => setSheet('rules'),
+            onStats,
+            onSettings: () => setSheet('settings'),
+          }}
+          choices={
+            menuOpen ? (
+              optionsMenu
+            ) : choicesOn ? (
+              <GameChoices
+                game={id}
+                sides={[
+                  { value: sides[0], label: words.side(sides[0]) },
+                  { value: sides[1], label: words.side(sides[1]) },
+                ]}
+                firstHint={words.firstHint()}
+                you={yourSide}
+                onStart={start}
+                levels={def.levels && { count: def.levels.count, value: session?.saved.level ?? (legacyBot ? def.levels.start : 1) }}
+                replacing={!!unfinished}
+                own={
+                  learn && {
+                    on: ownOn,
+                    onChange: switchOwn,
+                    options: ownOpts ?? { steady: false, paced: false },
+                    onOptions: changeOwn,
+                    count: ownCount,
                   }
+                }
+                onKeepPlaying={choosing ? () => setChoosing(false) : undefined}
+                online={onlineChoice}
+              />
+            ) : undefined
+          }
+          notice={choicesOn ? null : notice}
+          finished={over}
+          onNewGame={over && !review ? () => setChoosing(true) : undefined}
+          loading={!!onlineId && !match && !matchProblem}
+          family={onlineId ? familyState : null}
+          opponent={match ? match.row[other(match.seat ?? sides[0])] : null}
+          undo={choicesOn ? null : undo}
+          lookBack={
+            review
+              ? {
+                  look,
+                  onDone: () => {
+                    setReview(null);
+                    onStats?.();
+                  },
+                }
+              : onlineId && match
+                ? { look }
                 : null
-            }
-            options={review ? null : optionsButton(`${id}-options`)}
-            farOptions={optionsButton(`${id}-options-${sides[1]}`)}
-            onGames={onGames}
-            onBack={menuOpen ? () => setSheet(null) : choosing ? () => setChoosing(false) : onGames}
-            title={words.title()}
-            goal={words.goal()}
-            links={{
-              onRules: () => setSheet('rules'),
-              onStats,
-              onSettings: () => setSheet('settings'),
-            }}
-            choices={
-              menuOpen ? (
-                optionsMenu
-              ) : choicesOn ? (
-                <GameChoices
-                  game={id}
-                  sides={[
-                    { value: sides[0], label: words.side(sides[0]) },
-                    { value: sides[1], label: words.side(sides[1]) },
-                  ]}
-                  firstHint={words.firstHint()}
-                  you={yourSide}
-                  onStart={start}
-                  levels={def.levels && { count: def.levels.count, value: session?.saved.level ?? (legacyBot ? def.levels.start : 1) }}
-                  replacing={!!unfinished}
-                  own={
-                    learn && {
-                      on: ownOn,
-                      onChange: switchOwn,
-                      options: ownOpts ?? { steady: false, paced: false },
-                      onOptions: changeOwn,
-                      count: ownCount,
-                    }
-                  }
-                  onKeepPlaying={choosing ? () => setChoosing(false) : undefined}
-                  online={onlineChoice}
-                />
-              ) : undefined
-            }
-            notice={choicesOn ? null : notice}
-            loading={!!onlineId && !match && !matchProblem}
-            family={onlineId ? familyState : null}
-            opponent={match ? match.row[other(match.seat ?? sides[0])] : null}
-            undo={choicesOn ? null : undo}
-            lookBack={
-              review
-                ? {
-                    look,
-                    onDone: () => {
-                      setReview(null);
-                      onStats?.();
-                    },
-                  }
-                : onlineId && match
-                  ? { look }
-                  : null
-            }
-          >
-            {game && view.board(boardWidth)}
-          </GameBoardLayout>
-          {/* Always there, so the board doesn't move when New game appears. */}
-          <View style={styles.bottom}>
-            {over && !choicesOn && !review && (
-              <Button label={t('New game')} icon="refresh" variant="primary" testID={`${id}-new-game`} onPress={() => setChoosing(true)} />
-            )}
-          </View>
-        </>
+          }
+        >
+          {game && view.board(boardWidth)}
+        </GameBoardLayout>
       )}
 
       <GuideSheet choices={choices} app={settings} visible={sheet === 'settings'} onClose={() => setSheet(null)}>
@@ -555,5 +557,4 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  bottom: { paddingHorizontal: 16, paddingBottom: 16, minHeight: 52 + 16 },
 });

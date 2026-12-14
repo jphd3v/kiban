@@ -80,6 +80,8 @@ describe('Gomoku', () => {
     await tap('gomoku-play-human');
     for (const name of ['A1', 'A3', 'B1', 'B3', 'C1', 'C3', 'D1', 'D3', 'E1']) await place(name);
     expect(status()).toBe('Black wins!');
+    expect(screen.getByTestId('gomoku-status-top')).toHaveTextContent('Black wins!');
+    expect(screen.getByTestId('gomoku-status')).toHaveProp('accessibilityRole', 'header');
     expect(loadFinished('gomoku')).toEqual([
       expect.objectContaining({ mode: 'face_to_face', moves: expect.any(Array), result: { winner: 'black', reason: 'five' } }),
     ]);

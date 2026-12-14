@@ -20,6 +20,7 @@ appId: ${APP_ID}
 - tapOn: { id: 'resign' }
 - tapOn: { id: 'resign-yes' }
 - assertVisible: 'You resigned'
+- takeScreenshot: gomoku-result
 - tapOn: { id: 'gomoku-new-game' }
 - tapOn: { id: 'gomoku-games' }
 - assertVisible: { id: 'games-gomoku' }

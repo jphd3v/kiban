@@ -108,11 +108,13 @@ export function Setup(
     return (
       <>
         {header}
-        <View style={styles.section}>
-          <Text style={styles.label}>{t('Your level')}</Text>
-          <LevelChoice level={null} onChoose={p.onLevel} testID="hub-level" />
-          <Text style={styles.hint}>{t('It sets your starting rank; after that, your rank follows your games.')}</Text>
-        </View>
+        <ScrollView style={own.scroll} contentContainerStyle={own.body} persistentScrollbar>
+          <View style={styles.section}>
+            <Text style={styles.label}>{t('Your level')}</Text>
+            <LevelChoice level={null} onChoose={p.onLevel} testID="hub-level" />
+            <Text style={styles.hint}>{t('It sets your starting rank; after that, your rank follows your games.')}</Text>
+          </View>
+        </ScrollView>
       </>
     );
 
@@ -120,7 +122,7 @@ export function Setup(
   return (
     <View style={own.fill}>
       {header}
-      <ScrollView style={own.fill} contentContainerStyle={own.body} showsVerticalScrollIndicator={false}>
+      <ScrollView style={own.scroll} contentContainerStyle={own.body} persistentScrollbar>
         {isNew(p.profile.level) &&
           dim(
             <View style={styles.recommended}>
@@ -316,5 +318,6 @@ export function Setup(
 
 const own = StyleSheet.create({
   fill: { flex: 1, gap: 16 },
-  body: { gap: 16 },
+  scroll: { flex: 1, marginHorizontal: -16 },
+  body: { gap: 16, paddingHorizontal: 16 },
 });

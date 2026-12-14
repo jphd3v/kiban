@@ -116,7 +116,7 @@ export function PlayerCard({
         accessibilityLiveRegion={active && onAvatar ? 'polite' : 'none'}
       >
         <View style={styles.cardTitleRow}>
-          <Text style={[styles.cardName, active && styles.cardNameActive]} numberOfLines={1}>
+          <Text style={[styles.cardName, active && styles.cardNameActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {name}
           </Text>
           {swatch ? (

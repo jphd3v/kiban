@@ -100,7 +100,7 @@ export const xiangqiGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     moveNumber: (game) => game.fullmoves,
   },
   // The board is ten points high for nine wide.
-  boardWidth: (width, height) => Math.min(width - 16, 0.9 * (height - 260), height * 0.52),
+  boardWidth: (width, height, room) => Math.min(width - 16, 0.9 * room, height * 0.52),
   useBoard: function useXiangqiBoard({ game, canAct, looking, onLatest, commit, you, facing, turnKey }) {
     const [look, setLook] = useState<PieceStyle>(loadPieceStyle);
     /** The piece the player has picked to move. */

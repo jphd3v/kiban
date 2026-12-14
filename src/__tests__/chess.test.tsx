@@ -75,7 +75,9 @@ describe('Chess', () => {
 
   it('opens on its board, the pieces where they start behind the ways to play', async () => {
     await render(<Chess {...props()} />);
-    expect(label('e2')).toBe('e2, white pawn');
+    const pawn = screen.getByTestId('sq-e2', { includeHiddenElements: true });
+    expect(pawn.props.accessibilityLabel).toBe('e2, white pawn');
+    expect(screen.queryByTestId('sq-e2')).toBeNull();
     expect(screen.getByTestId('chess-play-bot').props.accessibilityLabel).toBe('Play the bot, You play White');
     expect(screen.getByTestId('chess-play-human')).toBeTruthy();
     expect(screen.queryByTestId('chess-resume')).toBeNull();
@@ -85,8 +87,8 @@ describe('Chess', () => {
     expect(screen.queryByTestId('chess-top-player')).toBeNull();
     expect(screen.queryByTestId('chess-options')).toBeNull();
     // Nothing moves under the choices.
-    await square('e2');
-    expect(screen.getByTestId('sq-e2').props.accessibilityState).toBeUndefined();
+    await fireEvent(pawn, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(pawn.props.accessibilityState).toBeUndefined();
   });
 
   it('moves by two taps face to face: the piece, then one of its marked squares', async () => {
@@ -129,8 +131,9 @@ describe('Chess', () => {
     expect(screen.getByTestId('chess-rules')).toBeTruthy();
     expect(screen.queryByTestId('chess-feedback')).toBeNull();
     expect(screen.queryByTestId('chess-top-player')).toBeNull();
-    await square('d7');
-    expect(screen.getByTestId('sq-d7').props.accessibilityState).toBeUndefined();
+    const pawn = screen.getByTestId('sq-d7', { includeHiddenElements: true });
+    await fireEvent(pawn, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(pawn.props.accessibilityState).toBeUndefined();
     await tap('options-resume');
     expect(screen.queryByTestId('options-menu')).toBeNull();
     expect(card('black')).toMatch(/^Bot, to play/);

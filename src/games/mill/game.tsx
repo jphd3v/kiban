@@ -100,7 +100,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     },
     status: matchStatus,
   },
-  boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.58),
+  boardWidth: (width, height, room) => Math.min(width - 16, room, height * 0.58),
   useBoard: function useMillBoard({ game, canAct, looking, onLatest, commit, turnKey, playSounds, still }) {
     /** The piece the player has picked to move. */
     const [pick, setPick] = useTurnState<number | null>(turnKey, null);
