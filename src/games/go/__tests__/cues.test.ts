@@ -53,6 +53,7 @@ describe('cueFor', () => {
     const cue = cueFor(one, pass(one), { viewer: null });
     expect(cue).toMatchObject({ passed: 'white', ended: true });
     expect(names(cue)).toEqual(['pass']);
+    expect(names(cueFor(one, pass(one), { viewer: 'black', chimeForOpponent: true }))).toEqual(['pass']);
   });
 
   it('online, the opponent moving chimes; your own move does not', () => {

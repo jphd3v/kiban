@@ -6,6 +6,7 @@ import { newGame, play, squareFromName, type GameState } from '../games/checkers
 import type { GameScreenProps } from '../games/types';
 import { useIdentity } from '../screens/useIdentity';
 import { setLanguage } from '../ui/i18n';
+import * as sound from '../ui/sound';
 import { FakeCheckers, ME, PEER } from './fakeCheckers';
 
 type Shell = Omit<GameScreenProps, 'identity'>;
@@ -125,6 +126,26 @@ describe('Checkers', () => {
     expect(taken).toHaveLength(2);
     expect(card('white')).toMatch(/^White, to play/);
     expect(card('black')).toBe('Black, taken: 6');
+  });
+
+  it('sounds only the remaining jump after a fork, then the crown', async () => {
+    keep(paths(FORK));
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await resume();
+      await square(14);
+      await square(23);
+      await act(async () => jest.advanceTimersByTime(600));
+      expect(cue.mock.calls).toEqual([['slide'], ['take'], ['counter']]);
+      cue.mockClear();
+      await square(30);
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(cue.mock.calls).toEqual([['slide'], ['take'], ['counter'], ['crown']]);
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it('finishes a jump by itself once the rest of the way is forced', async () => {

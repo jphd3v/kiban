@@ -18,7 +18,7 @@ Hermes has no JIT and runs the playouts about 10 times slower than Node. A full 
 
 ## Sound, motion and labels
 
-- In Go, `cueFor` in `src/games/go/cues.ts` chooses the sound and vibration and `useGameCues` plays them. In the other games, `SeatedScreen` uses the server’s move count to give one cue when the other player moves. Replaying a move leaves that count alone.
+- In Go, `cueFor` in `src/games/go/cues.ts` chooses the sound and vibration and `useGameCues` plays them. Each seated game's `sounds` returns the sounds of one move with delays in milliseconds. `useSeatedSounds` follows the live game, not the position being studied, and adds the online chime or the result for the viewer. Both use `useSoundSequence`, which drops pending sounds when the next move starts or the board closes.
 - `npm run sounds` generates `assets/sounds/` (`scripts/make-sounds.mjs`), and `npm run icons` draws Kiban's icons, with the Dev and Local badges, and each game's launcher shortcut picture (`scripts/make-icons.mjs`). Change the scripts, not their output.
 - Every animation respects reduce motion (`useReduceMotion`).
 - Labels over the board follow `Callout` (`src/games/go/board/Callout.tsx`): a note about a moment of play floats off and fades; a label for what the board shows now, such as a count step, stays until the next one.

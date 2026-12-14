@@ -5,7 +5,7 @@
  * its board and how a move is entered. Undo, the players' cards and a finished game from Stats are in
  * `review.test.tsx`.
  */
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
 import type { GameId } from '../games/types';
 import { reporter } from '../report/install';
@@ -308,12 +308,14 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       expect(card(second)).toMatch(/^Jane Doe, to play/);
       await moves(PEER, gameId, 2);
       await settle();
-      expect(cue).toHaveBeenCalledWith('turn');
+      await waitFor(() => expect(cue).toHaveBeenCalledWith('turn'));
+      const sounds = cue.mock.calls.slice();
+      expect(sounds.length).toBeGreaterThan(1);
       expect(screen.getByTestId(`${id}-last-move`).props.accessibilityLabel).toMatch(/^Replay last move, /);
       await act(async () => void fake.open(PEER, first));
       await settle();
-      expect(cue).toHaveBeenCalledTimes(1);
-      cue.mockRestore();
+      expect(cue.mock.calls).toEqual(sounds);
+      cue.mockClear();
       expect(card(first)).toMatch(/^John Doe, to play/);
       await tap(`${id}-options`);
       await tap('resign');
@@ -321,6 +323,7 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       await settle();
       expect(fake.games.get(gameId)!.row.result).toMatchObject({ winner: second, reason: 'resignation' });
       expect(status()).toBe('You resigned');
+      expect(cue.mock.calls).toEqual([['end']]);
       expect(screen.getByTestId(`${id}-new-game`)).toBeTruthy();
     });
 
@@ -329,9 +332,11 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       fake.join(ME, gameId);
       await online(match(gameId));
       await settle();
+      const cue = jest.spyOn(sound, 'play');
       await act(async () => fake.resignAs(PEER, gameId, 1));
       await settle();
       expect(status()).toBe('Jane Doe resigned');
+      expect(cue.mock.calls).toEqual([['win']]);
     });
 
     it('looks back through the moves, keeps the view when a move comes in, and Latest returns', async () => {

@@ -7,6 +7,7 @@ import { ApiError } from '../net/api';
 import { reporter } from '../report/install';
 import { useIdentity } from '../screens/useIdentity';
 import { setLanguage } from '../ui/i18n';
+import * as sound from '../ui/sound';
 import { FakeReversi, ME, PEER } from './fakeReversi';
 
 type Shell = Omit<GameScreenProps, 'identity'>;
@@ -94,6 +95,22 @@ describe('Reversi', () => {
     expect(status()).toBe('Black wins 33–31! The empty square counts for the winner.');
     expect(screen.getByTestId('reversi-new-game')).toBeTruthy();
     expect(reversiParts.summary()).toEqual({ inProgress: false });
+  });
+
+  it('sounds the disc and flips before a draw, with no victory music', async () => {
+    const { state, next } = upTo('Takanashi', 59);
+    keep(state);
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await resume();
+      await square(next);
+      await act(async () => jest.advanceTimersByTime(800));
+      expect(cue.mock.calls).toEqual([['disc'], [expect.stringMatching(/^flips?$/)], ['end']]);
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it('says when a full board is a draw', async () => {

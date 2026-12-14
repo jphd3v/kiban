@@ -316,7 +316,7 @@ export function GoScreen({
     refusal: shown.refusal,
     gameKey: shownKey,
     viewer,
-    hidden: !!onlineId && !visible,
+    hidden: !visible,
     chimeForOpponent: shown.chimeForOpponent,
     deferResult: countAnimated,
     undone: shown.undone,

@@ -6,7 +6,9 @@ import { CaptureTally } from './SeatCard';
 /** Longer moves take longer, up to the point where they would hold up the next turn. */
 const MAX_GLIDE_MS = 640;
 const MAX_TAKE_MS = 660;
-const JUMP_MS = 360;
+export const JUMP_MS = 360;
+export const glideDuration = (squares: number) => Math.min(MAX_GLIDE_MS, 425 + 40 * squares);
+export const stepDuration = (squares: number) => Math.min(455, 300 + 33 * squares);
 /** How far ahead of the mover's arrival, in steps, a piece it lands on starts to leave. */
 const LEAD = 0.3;
 /** A board change that touches more squares than this is not one move (a new game, another game loaded). */
@@ -174,7 +176,7 @@ export function useMoveMotion<P>(p: {
     const travel = motion.path.slice(1).map((q, i) => {
       const a = motion.path[i];
       const squares = Math.hypot(q.x - a.x, q.y - a.y) / size;
-      const duration = glide ? Math.min(MAX_GLIDE_MS, 425 + 40 * squares) : motion.jumping ? JUMP_MS : Math.min(455, 300 + 33 * squares);
+      const duration = glide ? glideDuration(squares) : motion.jumping ? JUMP_MS : stepDuration(squares);
       times.push(times[i] + duration);
       return Animated.timing(motion.progress, {
         toValue: i + 1,

@@ -4,7 +4,7 @@ import { AccessibilityInfo, BackHandler, Dimensions, StyleSheet, Text } from 're
 import App from '../../App';
 import { setVibrationOn } from '../ui/haptics';
 import { language, phoneLanguage, setLanguage } from '../ui/i18n';
-import { setSoundOn } from '../ui/sound';
+import * as sound from '../ui/sound';
 import { evaluateNet } from '../../modules/go-net';
 import { pointFromName } from '../go/rules';
 import { GoScreen } from '../games/go/GoScreen';
@@ -134,7 +134,7 @@ beforeEach(() => {
   // A player who has been welcomed; the first start has its own test.
   localStorage.setItem('go.profile', JSON.stringify({ name: 'Jane Doe', level: 'beginner', rating: 150, games: 0 }));
   setLanguage('en');
-  setSoundOn(true);
+  sound.setSoundOn(true);
   setVibrationOn(true);
 });
 
@@ -667,6 +667,30 @@ describe('face to face', () => {
     expect(label('D5')).toBe('D5, black stone');
     await tap('undo-top');
     expect(label('D5')).toBe('D5, empty');
+  });
+
+  it('drops the capture rattle behind Settings and stays quiet with sound off', async () => {
+    await open();
+    await start('human');
+    for (const p of ['D5', 'E5', 'F5', 'A1', 'E6', 'A2']) await point(p);
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await point('E4');
+      expect(cue.mock.calls).toEqual([['stone']]);
+      await openFacingSettings();
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(cue.mock.calls).toEqual([['stone']]);
+      await tap('sound');
+      await closeFacingSettings();
+      cue.mockClear();
+      await point('B1');
+      expect(label('B1')).toBe('B1, white stone');
+      expect(cue).not.toHaveBeenCalled();
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it('explains refused moves, counts captures and refuses taking a ko back at once', async () => {

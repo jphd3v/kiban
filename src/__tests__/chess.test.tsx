@@ -5,6 +5,7 @@ import { newGame, squareFromName, type GameState } from '../games/chess/rules/ru
 import type { GameScreenProps } from '../games/types';
 import { useIdentity } from '../screens/useIdentity';
 import { setLanguage } from '../ui/i18n';
+import * as sound from '../ui/sound';
 import { REPLAY_MS } from '../ui/useLookBack';
 import { FakeChess, ME, PEER } from './fakeChess';
 
@@ -45,6 +46,33 @@ beforeEach(() => {
 });
 
 describe('Chess', () => {
+  it('sounds a capture and check in order, and cancels a pending landing on Undo', async () => {
+    keep(playSan(newGame(), 'e4 d5 exd5'));
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await resume();
+      await square('d8');
+      await square('d5');
+      await act(async () => jest.advanceTimersByTime(800));
+      expect(cue.mock.calls).toEqual([['slide'], ['take'], ['piece']]);
+      cue.mockClear();
+      await square('f1');
+      await square('b5');
+      await act(async () => jest.advanceTimersByTime(900));
+      expect(cue.mock.calls).toEqual([['slide'], ['piece'], ['check']]);
+      cue.mockClear();
+      await square('c7');
+      await square('c6');
+      await tap('chess-undo');
+      await act(async () => jest.advanceTimersByTime(900));
+      expect(cue.mock.calls).toEqual([['slide'], ['undo']]);
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it('opens on its board, the pieces where they start behind the ways to play', async () => {
     await render(<Chess {...props()} />);
     expect(label('e2')).toBe('e2, white pawn');

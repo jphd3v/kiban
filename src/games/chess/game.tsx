@@ -2,6 +2,7 @@
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
 import { glideBotDelay } from '../../ui/useMoveMotion';
+import { glideSounds } from '../seated/glideSounds';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
@@ -18,6 +19,7 @@ import { botTurnAt } from './rules/bot';
 import { DEFAULT_LEVEL, LEVELS } from './rules/levels';
 import {
   EMPTY,
+  KING,
   PAWN,
   colorOf,
   inCheck,
@@ -52,11 +54,13 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   botDelay: glideBotDelay,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
-  /** A win's sound at the end, a capture's when a piece is taken, else a piece set down. */
-  sound: (before, after, turn) => {
-    if (after.result && after.result.winner !== null) return 'win';
-    const taken = before.board[turn.to] !== EMPTY || (kindOf(before.board[turn.from]) === PAWN && turn.to === before.enPassant);
-    return taken ? 'capture' : 'stone';
+  sounds: (before, after, still) => {
+    const turn = turnOfMove(after.moves.at(-1))!;
+    const kind = kindOf(before.board[turn.from]);
+    const taken = before.board[turn.to] !== EMPTY || (kind === PAWN && turn.to === before.enPassant);
+    const castle = kind === KING && Math.abs(turn.to - turn.from) === 2;
+    const accent = after.result ? undefined : turn.promotion ? 'crown' : inCheck(after) ? 'check' : undefined;
+    return glideSounds('piece', turn, { still, taken, castle, accent });
   },
   words: {
     notation: (m) =>

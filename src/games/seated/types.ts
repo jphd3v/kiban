@@ -9,7 +9,7 @@ import type { SeatedApi, SeatedLoad, SeatedRow } from '../../net/seated';
 import type { Match, MatchRules } from '../../net/useMatch';
 import type { FamilyLoad } from '../../results/family';
 import type { StatsLoad } from '../../results/stats';
-import type { SoundName } from '../../ui/sound';
+import type { SoundCue } from '../../ui/sound';
 import type { Learnable, OwnLearned } from '../../learn/own';
 import type { StatsSource } from '../types';
 
@@ -63,8 +63,10 @@ export interface BoardInput<C extends string, T, G> {
   /** An online game is shown at an earlier move: a tap returns it to the latest. */
   looking: boolean;
   onLatest: () => void;
-  /** Plays a turn the player entered; false when the rules refuse it. */
-  commit: (turn: T) => boolean;
+  /** A turn may have already sounded in part, at a mill or a fork in a jump. */
+  commit: (turn: T, started?: T) => boolean;
+  playSounds: (sounds: SoundCue[]) => void;
+  still: boolean;
   /** The colour at the bottom of the screen. */
   you: C;
   /** Two players at one phone, across it from each other. */
@@ -119,7 +121,8 @@ export interface SeatedGame<C extends string, T, G extends SeatedState<C>, Row e
   learn?: Learnable<T, G>;
   /** How long the bot seems to think before a move. */
   botDelay?: (game: G, before?: G) => number;
-  sound: (before: G, after: G, turn: T) => SoundName;
+  /** The last move, in time order. The screen adds the result or online chime. */
+  sounds: (before: G, after: G, still: boolean, started?: T) => SoundCue[];
   words: {
     title: () => string;
     /** The move in board coordinates. A resignation has no place on the board. */

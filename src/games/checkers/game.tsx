@@ -1,6 +1,7 @@
 /** Checkers as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
-import { jumpBotDelay } from '../../ui/useMoveMotion';
+import { JUMP_MS, jumpBotDelay, stepDuration } from '../../ui/useMoveMotion';
+import { cue } from '../../ui/sound';
 import { language, t } from '../../ui/i18n';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
@@ -17,9 +18,11 @@ import { botTurnAt } from './rules/bot';
 import { DEFAULT_LEVEL, LEVELS } from './rules/levels';
 import {
   EMPTY,
+  KING,
   QUIET_LIMIT,
   colorOf,
   jumped,
+  kindOf,
   legalTurns,
   movable,
   newGame,
@@ -42,6 +45,15 @@ export const checkers = seatedParts<Color, GameRow, CheckersApi, GameState>('che
 
 /** Each side starts with twelve pieces. */
 const PIECES = 12;
+
+function jumpSounds(steps: number, still: boolean) {
+  const stride = still ? 155 : JUMP_MS;
+  const sounds = still ? [] : [cue('slide')];
+  for (let i = 0; i < steps; i++) {
+    sounds.push(cue('take', i * stride + (still ? 0 : stride / 2)), cue('counter', i * stride + (still ? 80 : stride)));
+  }
+  return sounds;
+}
 
 /** The board as it looks partway through a turn: the piece where it has landed, the start square empty. */
 function shownBoard(board: readonly Piece[], path: readonly number[] | null): readonly Piece[] {
@@ -71,7 +83,18 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     const move = game.moves.at(-1);
     return move && 'path' in move ? jumpBotDelay(jumped(move.path).length) : 500;
   },
-  sound: (_, after, turn) => (after.result && after.result.winner !== null ? 'win' : jumped(turn.path).length > 0 ? 'capture' : 'stone'),
+  sounds: (before, after, still, started) => {
+    const { path } = turnOfMove(after.moves.at(-1))!;
+    const sounds = jumped(path).length
+      ? jumpSounds(path.length - (started?.path.length ?? 1), still)
+      : still
+        ? [cue('counter')]
+        : [cue('slide'), cue('counter', stepDuration(Math.SQRT2))];
+    if (!after.result && kindOf(before.board[path[0]]) !== KING && kindOf(after.board[path.at(-1)!]) === KING) {
+      sounds.push(cue('crown', sounds.at(-1)!.delay + 110));
+    }
+    return sounds;
+  },
   words: {
     notation: (m) => ('path' in m ? m.path.map(squareName).join(jumped(m.path).length ? ' × ' : ' → ') : null),
     title: () => t('Checkers'),
@@ -104,7 +127,7 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     moveNumber: (game) => Math.ceil(game.moves.length / 2),
   },
   boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.52),
-  useBoard: function useCheckersBoard({ game, canAct, looking, onLatest, commit, you, facing, turnKey }) {
+  useBoard: function useCheckersBoard({ game, canAct, looking, onLatest, commit, you, facing, turnKey, playSounds, still }) {
     /** The turn being built: the piece's square, then each square it has landed on. */
     const [path, setPath] = useTurnState<number[] | null>(turnKey, null);
     const pieces = game ? movable(game) : [];
@@ -114,12 +137,18 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
       if (looking) return onLatest();
       if (!game || !canAct) return;
       // The moving piece, tapped where it stands now, starts the turn over.
-      if (path && s === path[path.length - 1]) return setPath(null);
+      if (path && s === path[path.length - 1]) {
+        if (building) playSounds([cue('undo')]);
+        return setPath(null);
+      }
       if (!building && pieces.includes(s)) return setPath([s]);
       if (path && nextSquares(game, path).includes(s)) {
         const settled = settle(game, [...path, s]);
-        if (!settled.turn) return setPath(settled.path);
-        if (!commit(settled.turn)) setPath(null);
+        if (!settled.turn) {
+          playSounds(jumpSounds(settled.path.length - path.length, still));
+          return setPath(settled.path);
+        }
+        if (!commit(settled.turn, building ? { path } : undefined)) setPath(null);
         return;
       }
       if (!building) setPath(null);

@@ -19,16 +19,15 @@ import { Button, IconButton } from '../../ui/Buttons';
 import { familyProblemText } from '../../ui/familyText';
 import { GameBoardLayout } from '../../ui/GameBoardLayout';
 import { GameChoices } from '../../ui/GameChoices';
-import { haptic } from '../../ui/haptics';
 import { t } from '../../ui/i18n';
 import { GuideSheet, OptionsMenu, Section, SoundRows } from '../../ui/OptionsSheet';
 import { randomId } from '../../ui/prefs';
-import { play as playSound } from '../../ui/sound';
 import { colors } from '../../ui/theme';
 import { useForeground, useLookBack } from '../../ui/useLookBack';
 import { useAppChoices } from '../../ui/usePrefs';
 import type { GameScreenProps } from '../types';
 import type { Opponent, Saved, SeatedGame, SeatedState } from './types';
+import { useSeatedSounds } from './useSeatedSounds';
 
 /** How long the bot seems to think, so its move doesn't land at the same moment as the player's. */
 const BOT_DELAY_MS = 500;
@@ -192,10 +191,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
           ? ownTurn(learn, own, session.game, seed, !!session.saved.steady)
           : def.bot(session.game, seed, session.saved.level ?? def.levels?.start ?? 1);
       const r = rules.play(session.game, turn);
-      if (r.ok) {
-        playSound(def.sound(session.game, r.state, turn));
-        latestUpdate.current(session, r.state);
-      }
+      if (r.ok) latestUpdate.current(session, r.state);
     }, delay);
     return () => clearTimeout(timer);
   }, [session, choosing, onlineId, review, def, rules, ownOn, ownOpts?.paced, learn, ownModel]);
@@ -274,18 +270,18 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     theirs,
     visible,
   );
-  // Follow the server's move count. Realtime refreshes and stepping through the record aren't turns.
-  const heard = useRef<{ id: string; moves: number } | null>(null);
-  useEffect(() => {
-    if (!match || !visible) return;
-    const { id, move_count: moves } = match.row;
-    const previous = heard.current;
-    if (previous?.id === id && moves > previous.moves && theirs) {
-      playSound(match.game.result ? 'end' : 'turn');
-      void haptic('light');
-    }
-    heard.current = { id, moves };
-  }, [match, visible, theirs]);
+  const local = review ?? session;
+  const facing = !onlineId && !review && session?.saved.opponent === 'human';
+  const yourSide: C = onlineId ? (match?.seat ?? sides[0]) : local?.saved.opponent === 'bot' ? local.saved.you : sides[0];
+  const { playSounds, still, entry } = useSeatedSounds(
+    def,
+    onlineId ?? session?.saved.id,
+    review ? undefined : latest,
+    facing ? null : yourSide,
+    match,
+    look,
+    visible,
+  );
   // An earlier position, looked back at: the moves up to it replayed.
   const game = useMemo(
     () => (latest && look.n !== null ? rules.replay(latest.moves.slice(0, look.n) as never[]) : latest),
@@ -299,20 +295,17 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
         : !!session && !session.game.result && !botsTurn(session);
 
   /** Plays a turn the player entered: sent to the server online, kept on the phone otherwise. */
-  const commit = (turn: T) => {
+  const commit = (turn: T, partial?: T) => {
     if (!game) return false;
     const r = rules.play(game, turn);
     if (!r.ok) return false;
-    playSound(def.sound(game, r.state, turn));
+    entry.current = { started: partial };
     if (onlineId) {
       if (match && api) void send(r.state, (n) => api.play(match.row.id, n, turn)).catch(() => {});
     } else if (session) update(session, r.state);
     return true;
   };
 
-  const local = review ?? session;
-  const facing = !onlineId && !review && session?.saved.opponent === 'human';
-  const yourSide: C = onlineId ? (match?.seat ?? sides[0]) : local?.saved.opponent === 'bot' ? local.saved.you : sides[0];
   const move = game?.moves.at(-1);
   const notation = move && !look.replaying ? words.notation(move) : null;
   const view = def.useBoard({
@@ -321,6 +314,8 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     looking: !!onlineId && look.n !== null,
     onLatest: look.toLatest,
     commit,
+    playSounds,
+    still,
     you: yourSide,
     facing,
     turnKey: look.n !== null ? 'history' : `${onlineId ?? session?.saved.id ?? ''}:${game?.moves.length ?? -1}`,

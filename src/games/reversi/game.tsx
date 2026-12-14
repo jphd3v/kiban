@@ -1,7 +1,7 @@
 /** Reversi as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
-import { useReduceMotion } from '../../ui/motion';
+import { cue } from '../../ui/sound';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
@@ -17,6 +17,7 @@ import { DEFAULT_LEVEL, LEVELS } from './rules/levels';
 import { styleOf, turnOfMove, turnsOf, valueOf } from './rules/style';
 import {
   counts,
+  flips,
   legalSquares,
   newGame,
   other,
@@ -54,8 +55,14 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
   botDelay: (game) => (game.passed ? PASS_DELAY_MS : BOT_DELAY_MS),
-  /** A win's sound at the end, the end's on a draw, a pass's when someone must pass, else a disc set down. */
-  sound: (_, after) => (after.result ? (after.result.winner !== null ? 'win' : 'end') : after.passed ? 'pass' : 'stone'),
+  sounds: (before, after, still) => {
+    const square = turnOfMove(after.moves.at(-1))!;
+    const many = flips(before.board, before.toPlay, square).length > 1;
+    const flip = still ? 85 : 225;
+    const sounds = [cue('disc'), cue(many ? 'flips' : 'flip', flip)];
+    if (after.passed) sounds.push(cue('pass', flip + 195));
+    return sounds;
+  },
   words: {
     notation: (m) => ('square' in m ? squareName(m.square) : null),
     title: () => t('Reversi'),
@@ -102,8 +109,7 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
     },
   },
   boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.52),
-  useBoard: function useReversiBoard({ game, canAct, looking, onLatest, commit }) {
-    const still = useReduceMotion();
+  useBoard: function useReversiBoard({ game, canAct, looking, onLatest, commit, still }) {
     const legal = game && canAct ? legalSquares(game) : [];
     const marks: BoardMarks = { legal, toPlay: game?.toPlay ?? 'black', last: game ? lastSquare(game) : null };
     const onTap = (s: number) => {

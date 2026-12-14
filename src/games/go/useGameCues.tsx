@@ -6,6 +6,7 @@ import { haptic } from '../../ui/haptics';
 import { t } from '../../ui/i18n';
 import { useReduceMotion } from '../../ui/motion';
 import { play } from '../../ui/sound';
+import { useSoundSequence } from '../../ui/useSoundSequence';
 import { colors, fonts, radius } from '../../ui/theme';
 
 /**
@@ -47,6 +48,7 @@ export function useGameCues(
   const shake = useRef(new Animated.Value(0)).current;
   const [note, setNote] = useState<Note | null>(null);
   const { refusal = null, viewer, chimeForOpponent, gameKey, hidden, deferResult, undone, arrival = null } = ctx;
+  const playSounds = useSoundSequence(gameKey, !hidden);
   const passedText = useRef(ctx.passedText);
   passedText.current = ctx.passedText;
   const refusedText = useRef(ctx.refusedText);
@@ -59,13 +61,11 @@ export function useGameCues(
     const newGame = before.key !== gameKey || (game.moves.length === 0 && before.game.moves.length > 0);
     if (newGame) setNote(null);
     if (before.key !== gameKey || hidden) return;
+    if (newGame && !undone) playSounds([]);
     const refused = refusal !== null && refusal !== before.refusal;
     const cue = cueFor(before.game, game, { refused, viewer, chimeForOpponent, deferResult, undone });
     if (!cue) return;
-    for (const s of cue.sounds) {
-      if (s.delay === 0) play(s.name);
-      else setTimeout(() => play(s.name), s.delay);
-    }
+    playSounds(cue.sounds);
     if (cue.haptic) void haptic(cue.haptic);
     if (cue.shake && !reduceMotion) {
       shake.setValue(0);
@@ -79,7 +79,7 @@ export function useGameCues(
       }));
     const why = refused ? refusedText.current?.() : null;
     if (why) setNote((n) => ({ id: (n?.id ?? 0) + 1, text: why, warning: true }));
-  }, [game, refusal, viewer, chimeForOpponent, gameKey, hidden, deferResult, undone, reduceMotion, shake]);
+  }, [game, refusal, viewer, chimeForOpponent, gameKey, hidden, deferResult, undone, reduceMotion, shake, playSounds]);
 
   // A move arriving while the player looks back changes nothing on the board, so it is heard and named instead.
   const lastArrival = useRef(arrival);

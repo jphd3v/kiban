@@ -3,11 +3,11 @@
  * offline and the online board. Pure, so every case is tested without a device.
  */
 import { Color, EMPTY, GameState } from '../../go/rules';
-import type { SoundName } from '../../ui/sound';
+import type { SoundCue } from '../../ui/sound';
 
 export interface Cue {
   /** Sounds with their delay in milliseconds, in order. */
-  sounds: { name: SoundName; delay: number }[];
+  sounds: SoundCue[];
   haptic: 'light' | 'medium' | 'warning' | 'success' | null;
   /** Shake the board: a refused move. */
   shake: boolean;
@@ -57,8 +57,8 @@ export function cueFor(before: GameState, after: GameState, ctx: CueContext): Cu
     cue.ended = before.phase === 'playing' && after.phase === 'scoring';
     cue.haptic = 'light';
   }
-  if (added && added.kind !== 'resign' && ctx.chimeForOpponent && ctx.viewer && added.color !== ctx.viewer) {
-    cue.sounds.push({ name: 'turn', delay: 250 });
+  if (added && after.phase === 'playing' && ctx.chimeForOpponent && ctx.viewer && added.color !== ctx.viewer) {
+    cue.sounds.push({ name: 'turn', delay: cue.captured.length >= MANY ? 500 : 250 });
   }
 
   if (before.phase === 'scoring' && after.phase === 'scoring' && before.dead !== after.dead) {

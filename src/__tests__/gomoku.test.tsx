@@ -6,6 +6,7 @@ import type { GameScreenProps } from '../games/types';
 import { loadFinished } from '../results/finished';
 import { useIdentity } from '../screens/useIdentity';
 import { setLanguage } from '../ui/i18n';
+import * as sound from '../ui/sound';
 
 type Shell = Omit<GameScreenProps, 'identity'>;
 
@@ -40,6 +41,29 @@ beforeEach(() => {
 });
 
 describe('Gomoku', () => {
+  it('lets the last stone land before the ending, without celebrating a bot win', async () => {
+    const moves = ['A1', 'A3', 'B1', 'B3', 'C1', 'C3', 'D1', 'D3'].map((name, i) => ({
+      kind: 'play',
+      color: i % 2 ? 'white' : 'black',
+      point: pointFromName(name),
+    }));
+    localStorage.setItem('gomoku.game', JSON.stringify({ opponent: 'bot', you: 'white', seed: 1, moves }));
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await render(<Gomoku {...props()} />);
+      expect(cue).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(500));
+      expect(status()).toBe('Bot wins');
+      expect(cue.mock.calls).toEqual([['stone']]);
+      await act(async () => jest.advanceTimersByTime(500));
+      expect(cue.mock.calls).toEqual([['stone'], ['end']]);
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it('plays face to face: Black first, then White', async () => {
     await render(<Gomoku {...props()} />);
     await tap('gomoku-play-human');
@@ -144,8 +168,14 @@ describe('Gomoku online', () => {
     await act(async () => fake.move(PEER, id, 1, pointFromName('H8')));
     await settle();
     expect(card('white')).toBe('John Doe, to play');
-    await place('J8');
-    await settle();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await place('J8');
+      await settle();
+      expect(cue.mock.calls).toEqual([['stone']]);
+    } finally {
+      cue.mockRestore();
+    }
     expect(fake.games.get(id)!.events.map((e) => e.event)).toEqual([
       { kind: 'play', color: 'black', point: pointFromName('H8') },
       { kind: 'play', color: 'white', point: pointFromName('J8') },

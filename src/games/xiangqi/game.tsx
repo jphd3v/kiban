@@ -5,6 +5,7 @@ import { Segmented } from '../../ui/Buttons';
 import { language, t } from '../../ui/i18n';
 import { Section } from '../../ui/OptionsSheet';
 import { glideBotDelay } from '../../ui/useMoveMotion';
+import { glideSounds } from '../seated/glideSounds';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
@@ -52,9 +53,11 @@ export const xiangqiGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   botDelay: glideBotDelay,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
-  /** A win's sound at the end, a capture's when a piece is taken, else a piece set down. */
-  sound: (before, after, turn) =>
-    after.result && after.result.winner !== null ? 'win' : before.board[turn.to] !== EMPTY ? 'capture' : 'stone',
+  sounds: (before, after, still) => {
+    const turn = turnOfMove(after.moves.at(-1))!;
+    const accent = !after.result && inCheck(after) ? 'check' : undefined;
+    return glideSounds('tile', turn, { still, taken: before.board[turn.to] !== EMPTY, accent });
+  },
   words: {
     notation: (m) => ('from' in m ? `${pointName(m.from)} → ${pointName(m.to)}` : null),
     title: () => t('Chinese chess'),

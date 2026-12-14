@@ -1,6 +1,7 @@
 /** Nine Men's Morris as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
-import { play as playSound } from '../../ui/sound';
+import { cue } from '../../ui/sound';
+import { stepDuration } from '../../ui/useMoveMotion';
 import { language, t } from '../../ui/i18n';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
@@ -18,6 +19,7 @@ import { DEFAULT_LEVEL, LEVELS } from './rules/levels';
 import {
   QUIET_LIMIT,
   cellOf,
+  gridOf,
   newGame,
   other,
   phaseOf,
@@ -38,6 +40,13 @@ import { styleOf, turnOfMove, turnsOf, valueOf } from './rules/style';
 
 export const mill = seatedParts<Color, GameRow, MillApi, GameState>('mill', MillApi, replay);
 
+function counterSounds(turn: Turn, still: boolean) {
+  if (still || turn.kind === 'place') return [cue('counter')];
+  const a = gridOf(turn.from);
+  const b = gridOf(turn.to);
+  return [cue('slide'), cue('counter', stepDuration(Math.hypot(a.column - b.column, a.row - b.row)))];
+}
+
 /** What the player to play does next, in a few words. */
 function hintText(game: GameState): string {
   const phase = phaseOf(game, game.toPlay);
@@ -53,7 +62,13 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   bot: botTurnAt,
   levels: { count: LEVELS.length, start: DEFAULT_LEVEL },
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
-  sound: (_, after, turn) => (after.result && after.result.winner !== null ? 'win' : turn.remove !== undefined ? 'capture' : 'stone'),
+  sounds: (_, after, still, started) => {
+    if (started) return [cue('take')];
+    const turn = turnOfMove(after.moves.at(-1))!;
+    const sounds = counterSounds(turn, still);
+    if (turn.remove !== undefined) sounds.push(cue('take', sounds.at(-1)!.delay + 145));
+    return sounds;
+  },
   words: {
     notation: (m) => {
       if (m.kind === 'resign') return null;
@@ -86,7 +101,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     status: matchStatus,
   },
   boardWidth: (width, height) => Math.min(width - 16, height - 260, height * 0.58),
-  useBoard: function useMillBoard({ game, canAct, looking, onLatest, commit, turnKey }) {
+  useBoard: function useMillBoard({ game, canAct, looking, onLatest, commit, turnKey, playSounds, still }) {
     /** The piece the player has picked to move. */
     const [pick, setPick] = useTurnState<number | null>(turnKey, null);
     /** A placement or move that closed a mill, waiting for the piece it takes. */
@@ -99,7 +114,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
       const r = step(g, turn);
       if (!r.ok) return;
       if (r.mill && removable(r.board, other(g.toPlay)).length > 0) {
-        playSound('stone');
+        playSounds(counterSounds(turn, still));
         setPick(null);
         setPending(turn);
       } else commit(turn);
@@ -108,7 +123,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
       if (looking) return onLatest();
       if (!game || !canAct) return;
       if (pending) {
-        if (stepped?.ok && removable(stepped.board, other(game.toPlay)).includes(p)) commit({ ...pending, remove: p });
+        if (stepped?.ok && removable(stepped.board, other(game.toPlay)).includes(p)) commit({ ...pending, remove: p }, pending);
         return;
       }
       if (phaseOf(game, game.toPlay) === 'placing') return attempt(game, { kind: 'place', to: p });
