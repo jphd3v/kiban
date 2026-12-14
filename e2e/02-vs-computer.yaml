@@ -151,6 +151,9 @@ appId: ${APP_ID}
     file: common/tap-twice.yaml
     env: { NOW: 'on' }
 - tapOn: { id: 'hub-play-bot' }
+- scrollUntilVisible:
+    element: { id: 'hub-size-13' }
+    direction: DOWN
 - tapOn: { id: 'hub-size-13' }
 # The remembered handicap shows open; this game goes back to none.
 - scrollUntilVisible:
