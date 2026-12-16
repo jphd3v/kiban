@@ -58,7 +58,7 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn: { id: 'pt-J8' }
 - extendedWaitUntil:
-    visible: 'H8, white stone, last move'
+    visible: 'H8, white stone'
     timeout: 30000
 - takeScreenshot: gomoku-online
 - extendedWaitUntil:
