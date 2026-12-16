@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ReactNode, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MemberFacts, onlineText, type FamilyPerson } from '../account/FamilyStats';
 import type { AskOptions, LiveGame } from '../net/onlineGames';
 import { ratedGames, type FamilyGame, type FamilyLoad, type RatedGames } from '../results/family';
@@ -8,6 +8,7 @@ import { Button, IconButton } from '../ui/Buttons';
 import { PushNote, type PushNoteControl } from '../ui/PushNote';
 import { styles as hub } from '../ui/hub/styles';
 import { t } from '../ui/i18n';
+import { useReduceMotion } from '../ui/motion';
 import { Sheet } from '../ui/Sheet';
 import { colors, fonts, radius } from '../ui/theme';
 import { GameRow } from './Inbox';
@@ -25,6 +26,7 @@ export interface FactsSource {
  * the person first, then the game and the side. `picked` shows one game's games alone.
  */
 export function OnlinePage(p: {
+  scrollRef: React.RefObject<ScrollView | null>;
   /** Null while the player is not in a family. */
   play: OnlinePlay | null;
   picked: string | null;
@@ -41,12 +43,30 @@ export function OnlinePage(p: {
   push?: PushNoteControl;
 }) {
   const [asking, setAsking] = useState<{ person: string | null } | null>(null);
+  const [reveal, setReveal] = useState<string | null>(null);
+  const page = useRef<View>(null);
+  const target = useRef<View>(null);
+  const still = useReduceMotion();
+  const { scrollRef } = p;
+  useEffect(() => {
+    if (!reveal) return;
+    const scroll = scrollRef.current;
+    const row = target.current;
+    if (scroll && row && page.current) {
+      row.measureLayout(page.current, (_, y) => {
+        // Leave room for the person's name or the Open to anyone heading.
+        if (target.current === row) scroll.scrollTo({ y: Math.max(0, y - 80), animated: !still });
+      });
+    }
+    const timer = setTimeout(() => setReveal(null), 2200);
+    return () => clearTimeout(timer);
+  }, [reveal, scrollRef, still]);
   const [more, setMore] = useState<readonly string[]>([]);
   const facts = useFacts(p.facts.games);
   const { play } = p;
   const name = (id: string | null) => p.nameOf(id) ?? t('Opponent');
   return (
-    <View style={styles.page} testID="online-page">
+    <View ref={page} style={styles.page} testID="online-page">
       <View style={hub.setupHeader}>
         <IconButton label={t('Back')} icon="arrow-back" testID="online-back" size={44} onPress={p.onBack} />
         <Text style={hub.setupTitle}>{t('Online')}</Text>
@@ -74,6 +94,8 @@ export function OnlinePage(p: {
                   <GameRow
                     key={live.id}
                     testID={`online-row-${live.id}`}
+                    rowRef={live.id === reveal ? target : undefined}
+                    highlight={live.id === reveal}
                     title={game.name}
                     raised={raised}
                     detail={
@@ -89,6 +111,8 @@ export function OnlinePage(p: {
                   <GameRow
                     key={live.id}
                     testID={`online-game-${live.id}`}
+                    rowRef={live.id === reveal ? target : undefined}
+                    highlight={live.id === reveal}
                     title={game.name}
                     raised={raised}
                     detail={person ? t('Waiting for {name} to join', { name: name(person) }) : t('Waiting for someone to join')}
@@ -227,7 +251,10 @@ export function OnlinePage(p: {
                     play={play}
                     person={asking.person === null ? null : { id: asking.person, name: name(asking.person) }}
                     picked={p.picked}
-                    onClose={() => setAsking(null)}
+                    onClose={(id) => {
+                      setAsking(null);
+                      setReveal(id);
+                    }}
                   />
                 )}
               </>
@@ -256,7 +283,12 @@ function useFacts(games: FactsSource['games']) {
 }
 
 /** Asking someone to play, or opening a game for anyone: the game, then the side where the game has sides, then Ask. */
-function AskSheet(p: { play: OnlinePlay; person: { id: string; name: string } | null; picked: string | null; onClose: () => void }) {
+function AskSheet(p: {
+  play: OnlinePlay;
+  person: { id: string; name: string } | null;
+  picked: string | null;
+  onClose: (id: string | null) => void;
+}) {
   const { play } = p;
   const [game, setGame] = useState<string | null>(p.picked);
   const [side, setSide] = useState<0 | 1>(0);
@@ -264,11 +296,12 @@ function AskSheet(p: { play: OnlinePlay; person: { id: string; name: string } | 
   const [sent, setSent] = useState<{ game: string; id: string } | null>(null);
   const chosen = play.games.find((g) => g.id === game);
   const live = sent && play.games.find((g) => g.id === sent.game)?.live.find((g) => g.id === sent.id);
+  const close = () => p.onClose(live?.id ?? null);
   return (
     <Sheet
       visible
       title={p.person ? t('Ask {name} to play', { name: p.person.name }) : t('Start a game anyone can join')}
-      onClose={p.onClose}
+      onClose={close}
       testID="ask-sheet"
     >
       <View style={styles.sheet}>
@@ -287,7 +320,7 @@ function AskSheet(p: { play: OnlinePlay; person: { id: string; name: string } | 
                 : t('Anyone in the family can join it from the Online page. It comes to your inbox when it’s your move.')}
             </Text>
             <View style={styles.buttons}>
-              <Button label={t('Done')} variant="primary" testID="ask-done" flex onPress={p.onClose} />
+              <Button label={t('Done')} variant="primary" testID="ask-done" flex onPress={close} />
               <Button
                 label={t('Cancel invitation')}
                 testID="ask-cancel"

@@ -5,6 +5,7 @@ import { AppState, BackHandler, Linking } from 'react-native';
 import App from '../../App';
 import { reporter } from '../report/install';
 import { setLanguage } from '../ui/i18n';
+import { colors } from '../ui/theme';
 import { FakeOnline, ME, PEER } from './fakeOnline';
 
 /** The shell with two fake games, so selection and launches are tested without Go. */
@@ -579,6 +580,19 @@ describe('online play on the Games screen', () => {
     await waitFor(() => expect(screen.queryByTestId('ask-cancel')).toBeNull());
   });
 
+  it('highlights only the game just sent to Jane when the confirmation closes', async () => {
+    family();
+    mockOnline.beta.live = [{ ...invitation('older'), createdBy: ME, invited: PEER, seats: [ME, null] }];
+    await render(<App />);
+    await tap('games-online');
+    await tap(`online-ask-${PEER}`);
+    await tap('ask-game-beta');
+    await tap('ask-send');
+    await tap('ask-done');
+    expect(screen.getByTestId('online-game-asked-2')).toHaveStyle({ borderColor: colors.accent });
+    expect(screen.getByTestId('online-game-older')).not.toHaveStyle({ borderColor: colors.accent });
+  });
+
   it('opens a game anyone in the family can join', async () => {
     family();
     mockOnline.beta.live = [];
@@ -590,6 +604,7 @@ describe('online play on the Games screen', () => {
     await waitFor(() => expect(mockActions.ask).toHaveBeenCalledWith(0, null, {}));
     await tap('ask-done');
     expect(await screen.findByTestId('online-anyone')).toHaveTextContent(/Waiting for someone to join/);
+    expect(screen.getByTestId('online-game-asked-1')).toHaveStyle({ borderColor: colors.accent });
   });
 
   it('opens from a game’s Play online at that game, and back returns to the game', async () => {

@@ -10,6 +10,7 @@ import type { OnlinePlay } from './useOnlinePlay';
  * row itself opens the game, a chevron. `highlight` marks an invitation.
  */
 export function GameRow(p: {
+  rowRef?: React.RefObject<View | null>;
   testID: string;
   title: string;
   detail: string;
@@ -37,6 +38,7 @@ export function GameRow(p: {
   if (!a)
     return (
       <Pressable
+        ref={p.rowRef}
         testID={p.testID}
         accessibilityRole="button"
         accessibilityLabel={`${p.title}, ${p.detail}`}
@@ -48,7 +50,7 @@ export function GameRow(p: {
       </Pressable>
     );
   return (
-    <View testID={p.testID} style={[styles.row, p.raised && styles.raised, p.highlight && styles.highlight]}>
+    <View ref={p.rowRef} testID={p.testID} style={[styles.row, p.raised && styles.raised, p.highlight && styles.highlight]}>
       {body}
       <Pressable
         testID={a.testID}

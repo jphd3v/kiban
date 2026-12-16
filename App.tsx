@@ -49,7 +49,7 @@ import { loadSounds } from './src/ui/sound';
 
 loadSounds();
 
-function MenuPage({ children }: { children: ReactNode }) {
+function MenuPage({ children, scrollRef }: { children: ReactNode; scrollRef?: React.RefObject<ScrollView | null> }) {
   const still = useReduceMotion();
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -61,6 +61,7 @@ function MenuPage({ children }: { children: ReactNode }) {
   return (
     <SafeAreaView style={[StyleSheet.absoluteFill, styles.profileScreen]}>
       <Animated.ScrollView
+        ref={scrollRef}
         style={{ opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}
         contentContainerStyle={styles.profileScroll}
         persistentScrollbar
@@ -75,6 +76,7 @@ function MenuPage({ children }: { children: ReactNode }) {
 const shortcut = (g: (typeof GAMES)[number]) => ({ id: g.id, label: t(g.name), icon: g.icon, link: `${build.scheme}://${g.id}` });
 
 export default function App() {
+  const onlineScroll = useRef<ScrollView>(null);
   const [loaded] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -312,8 +314,9 @@ export default function App() {
           </MenuPage>
         )}
         {onlineAt && (
-          <MenuPage>
+          <MenuPage scrollRef={onlineScroll}>
             <OnlinePage
+              scrollRef={onlineScroll}
               play={play}
               picked={onlineAt.game}
               onPick={(game) => go({ type: 'online', game })}

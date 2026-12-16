@@ -56,6 +56,10 @@ appId: ${APP_ID}
 - takeScreenshot: ask-sheet
 - tapOn: { id: 'ask-send' }
 - tapOn: { id: 'ask-done' }
+- extendedWaitUntil:
+    visible: { id: 'online-(game|row)-.*' }
+    timeout: 5000
+- takeScreenshot: ask-revealed
 # The game comes to the Games screen's inbox once it is the phone's move. Android's back closes the
 # scrolled Online page.
 - back
