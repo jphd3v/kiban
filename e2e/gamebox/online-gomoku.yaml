@@ -47,7 +47,7 @@ appId: ${APP_ID}
 - takeScreenshot: online-asked
 - tapOn: { id: 'ask-done' }
 # The member joins; the game, on the phone's move, waits in the Games screen's inbox.
-- tapOn: { id: 'online-back' }
+- back
 - extendedWaitUntil:
     visible: '.*Your move · .*'
     timeout: 60000

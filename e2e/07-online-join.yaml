@@ -61,7 +61,8 @@ appId: ${APP_ID}
     element: { id: 'online-join-${GAME_ID}' }
     direction: DOWN
     # Past every family member, however many a database holds.
-    timeout: 60000
+    speed: 95
+    timeout: 120000
 - tapOn: { id: 'online-join-${GAME_ID}' }
 - extendedWaitUntil:
     visible: { id: 'player-black', text: 'E2E opponent.*' }
