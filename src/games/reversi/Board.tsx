@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
 import { SetDown } from '../../ui/SetDown';
 import { DiscView } from './DiscView';
@@ -19,9 +18,12 @@ export interface BoardMarks {
 
 const LINE = '#15452F';
 /** A disc turning over: it narrows to an edge, changes colour there, and widens again. */
-const FLIP_MS = 220;
+export const FLIP_MS = 220;
 /** A flipped disc one square further from the disc played starts turning this much later. */
 const RIPPLE_MS = 52;
+
+export const flipDelay = (last: number, s: number) =>
+  100 + (Math.max(Math.abs(rowOf(s) - rowOf(last)), Math.abs(colOf(s) - colOf(last))) - 1) * RIPPLE_MS;
 
 const DISC_NAMES = { black: phrase('black disc'), white: phrase('white disc') };
 
@@ -118,10 +120,7 @@ export const Board = memo(function Board({
   const legal = new Set(marks.legal);
   const squares = [...Array(SQUARES).keys()];
   const lines = [...Array(9).keys()];
-  const delayOf = (s: number) =>
-    marks.last === null || marks.last === s
-      ? 0
-      : 100 + (Math.max(Math.abs(rowOf(s) - rowOf(marks.last)), Math.abs(colOf(s) - colOf(marks.last))) - 1) * RIPPLE_MS;
+  const delayOf = (s: number) => (marks.last === null || marks.last === s ? 0 : flipDelay(marks.last, s));
   const dot = marks.toPlay === 'black' ? styles.dotBlack : styles.dotWhite;
 
   return (
@@ -135,7 +134,6 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const s = squareAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
         if (s === null) return;
-        void haptic('tick');
         onTap(s);
       }}
     >
@@ -188,6 +186,6 @@ export const Board = memo(function Board({
 
 const styles = StyleSheet.create({
   square: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  dotBlack: { position: 'absolute', backgroundColor: 'rgba(14, 12, 11, 0.55)' },
-  dotWhite: { position: 'absolute', backgroundColor: 'rgba(246, 241, 230, 0.6)' },
+  dotBlack: { position: 'absolute', backgroundColor: '#191715', borderWidth: 1.5, borderColor: '#FFF0CB' },
+  dotWhite: { position: 'absolute', backgroundColor: '#FFF4D9', borderWidth: 1.5, borderColor: '#211C15' },
 });

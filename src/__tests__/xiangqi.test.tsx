@@ -147,7 +147,7 @@ describe('Xiangqi', () => {
     await tap('xiangqi-play-human');
     await point('h2');
     await point('e2');
-    expect(xiangqiParts.summary()).toEqual({ inProgress: true });
+    expect(xiangqiParts.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Xiangqi {...props()} />);
     expect(label('e2')).toBe('e2, red cannon');

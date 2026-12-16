@@ -1,4 +1,11 @@
 export const es: Readonly<Record<string, string>> = {
+  'Tap a dot to jump.': 'Toca un punto para saltar.',
+  'Play again': 'Jugar otra vez',
+  'View final board': 'Ver la posición final',
+  'in a mill': 'en un molino',
+  'winning five': 'en la línea ganadora',
+  Replay: 'Ver partida',
+  'Enter your name and choose an animal if you like.': 'Escribe tu nombre y elige un animal si quieres.',
   'Someone already has that animal. Please choose another.': 'Alguien ya tiene ese animal. Elige otro.',
   '{animal}, already chosen': '{animal}, ya elegido',
   'Show all {n} animals': 'Ver los {n} animales',
@@ -387,8 +394,6 @@ export const es: Readonly<Record<string, string>> = {
     'Aún queda espacio por conquistar. Toca Pasar otra vez para pasar de todos modos.',
   Start: 'Empezar',
   Profile: 'Perfil',
-  'Before your first game, tell the game your name and how much you have played.':
-    'Antes de tu primera partida, dile al juego tu nombre y cuánto has jugado.',
   'Start playing': 'Empezar a jugar',
   'Set when you started. Your rank follows your games.': 'Elegido al empezar. Tu rango sigue tus partidas.',
   'Welcome!': '¡Te damos la bienvenida!',

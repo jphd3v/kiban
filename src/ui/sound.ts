@@ -13,6 +13,7 @@ import crown from '../../assets/sounds/crown.wav';
 import disc from '../../assets/sounds/disc.wav';
 import end from '../../assets/sounds/end.wav';
 import flip from '../../assets/sounds/flip.wav';
+import flipPair from '../../assets/sounds/flipPair.wav';
 import flips from '../../assets/sounds/flips.wav';
 import illegal from '../../assets/sounds/illegal.wav';
 import pass from '../../assets/sounds/pass.wav';
@@ -35,6 +36,7 @@ const SOURCES = {
   crown,
   disc,
   flip,
+  flipPair,
   flips,
   illegal,
   pass,

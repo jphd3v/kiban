@@ -68,7 +68,7 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
 
     it('keeps the game on the phone, opens straight into it for a resume launch, and the summary says so', async () => {
       keep(played(3), 'human');
-      expect(parts.summary()).toEqual({ inProgress: true });
+      expect(parts.summary()).toEqual({ inProgress: true, opponent: 'human' });
       const onLaunched = jest.fn();
       await resume({ onLaunched });
       expect(onLaunched).toHaveBeenCalled();
@@ -96,6 +96,10 @@ describe.each(GAMES)('$id on the shared screen', (f) => {
       ]);
       await tap(`${id}-new-game`);
       expect(screen.getByTestId(`${id}-play-human`)).toBeTruthy();
+      expect(screen.queryByTestId(`${id}-resume`)).toBeNull();
+      await tap(`${id}-again`);
+      expect(card(first)).toContain('to play');
+      expect(loadFinished(id)).toHaveLength(1);
     });
 
     it('counts a game against the bot in Stats once it ends', async () => {

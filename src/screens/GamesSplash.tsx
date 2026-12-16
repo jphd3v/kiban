@@ -9,13 +9,13 @@ import { seeded } from '../ui/sketch';
 import { colors, fonts } from '../ui/theme';
 
 /** How long the splash stays when the app opens, unless tapped away. */
-export const INTRO_MS = 3500;
+export const INTRO_MS = 340;
 /** The pictures' flight into the Games screen's rows, from the first leaving to the last landing. */
-const FLY_MS = 950;
+const FLY_MS = 480;
 /** How much later each picture leaves than the one before, as a share of the flight. */
 const STAGGER = 0.07;
 /** How long to wait for the rows to report where they are before closing without a flight. */
-const LOCATE_MS = 300;
+const LOCATE_MS = 80;
 
 /** A game as the splash shows it. */
 export interface SplashGame {
@@ -94,25 +94,34 @@ export function GamesSplash(p: {
   const reduceMotion = useReduceMotion();
   const [targets, setTargets] = useState<Place[] | null>(null);
   const flight = useRef(new Animated.Value(0)).current;
-  const leaving = useRef(false);
+  const dismissed = useRef(false);
   const { games, slots, onClose } = p;
   // Just below the title, which takes 102 points from its top.
   const top = insets.top + 140;
   const bottom = screen.height - insets.bottom - 44;
   const places = useMemo(() => scatter(games.length, screen.width, top, bottom), [games.length, screen.width, top, bottom]);
 
+  const dismiss = useCallback(() => {
+    if (dismissed.current) return;
+    dismissed.current = true;
+    flight.stopAnimation();
+    onClose();
+  }, [flight, onClose]);
+
   const leave = useCallback(() => {
-    if (leaving.current) return;
-    leaving.current = true;
-    if (reduceMotion || !slots) return onClose();
+    if (dismissed.current) return;
+    if (reduceMotion || !slots) return dismiss();
     void locate(games.map((g) => slots.get(g.id))).then((found) => {
-      if (!found) return onClose();
+      if (dismissed.current) return;
+      if (!found) return dismiss();
       setTargets(found);
-      Animated.timing(flight, { toValue: 1, duration: FLY_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() =>
-        onClose(),
+      Animated.timing(flight, { toValue: 1, duration: FLY_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(
+        ({ finished }) => {
+          if (finished) dismiss();
+        },
       );
     });
-  }, [reduceMotion, slots, games, flight, onClose]);
+  }, [reduceMotion, slots, games, flight, dismiss]);
 
   useEffect(() => {
     const id = setTimeout(leave, INTRO_MS);
@@ -120,16 +129,22 @@ export function GamesSplash(p: {
   }, [leave]);
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      leave();
+      dismiss();
       return true;
     });
     return () => listener.remove();
-  }, [leave]);
+  }, [dismiss]);
 
   const fade = (end: number) => flight.interpolate({ inputRange: [0, end], outputRange: [1, 0], extrapolate: 'clamp' });
   const span = 1 - STAGGER * Math.max(0, games.length - 1);
   return (
-    <Pressable style={StyleSheet.absoluteFill} onPress={leave} testID={p.testID} accessibilityRole="button" accessibilityLabel={t('Games')}>
+    <Pressable
+      style={StyleSheet.absoluteFill}
+      onPress={dismiss}
+      testID={p.testID}
+      accessibilityRole="button"
+      accessibilityLabel={t('Games')}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, styles.ground, { opacity: fade(0.6) }]} pointerEvents="none">
         <Svg width="100%" height="100%">
           <Defs>

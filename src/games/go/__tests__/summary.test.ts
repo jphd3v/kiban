@@ -15,12 +15,12 @@ describe('goSummary', () => {
 
   it('is in progress once a game on this phone has a move', () => {
     saveGame(savedGame(reduce(startSession(), { type: 'tap', point: 0 })));
-    expect(goSummary(null)).toEqual({ inProgress: true });
+    expect(goSummary(null)).toEqual({ inProgress: true, opponent: 'bot' });
   });
 
   it('is in progress while an online game is left open for the account', () => {
     saveOnlineGame('a', 'game-1');
-    expect(goSummary({ id: 'a' } as never)).toEqual({ inProgress: true });
+    expect(goSummary({ id: 'a' } as never)).toEqual({ inProgress: true, opponent: 'online' });
     expect(goSummary({ id: 'b' } as never)).toEqual({ inProgress: false });
   });
 });

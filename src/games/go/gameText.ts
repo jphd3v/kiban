@@ -1,7 +1,7 @@
 // Player-facing wording about the players of the game on screen, offline and online alike, and the status
 // line of the game on this phone. A sentence that names a player has one key per kind of name, because the
 // other languages inflect names.
-import type { Color, GameState } from '../../go/rules';
+import { pointName, type Color, type GameState } from '../../go/rules';
 import { aiColor, isAiTurn, Opponent, Session } from '../../go/session';
 import { illegalText, points, scoringText, Who } from './copy';
 import { t } from '../../ui/i18n';
@@ -56,6 +56,11 @@ export function resultText(game: GameState, whoOf: (c: Color) => Who): { title: 
   return { title, subtitle };
 }
 
+export function placementHint(size: number, point: number) {
+  const hint = t('Tap again to place the stone');
+  return size === 9 ? hint : `${hint} · ${pointName(size, point)}`;
+}
+
 /** The status line of the game on this phone; face to face each end speaks to its own player. */
 export function statusText(s: Session, preview: number | null, facing: boolean = false): string {
   const { game } = s;
@@ -63,7 +68,7 @@ export function statusText(s: Session, preview: number | null, facing: boolean =
   if (game.phase === 'scoring') return s.guessing ? t('Looking for stones that can’t escape…') : scoringText(game);
   if (isAiTurn(s)) return t('Bot is thinking');
   if (s.lastIllegal) return illegalText(s.lastIllegal);
-  if (preview !== null) return t('Tap again to place the stone');
+  if (preview !== null) return placementHint(game.size, preview);
   const last = game.moves[game.moves.length - 1];
   if (last?.kind === 'pass') return passTooText(whoIs(s, last.color));
   if (facing) return t('Your turn to play');

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { ChessScreen, chess as chessParts } from '../games/chess/game';
+import { Dimensions } from 'react-native';
+import { chessGame, ChessScreen, chess as chessParts } from '../games/chess/game';
 import { playSan } from '../games/chess/rules/__tests__/helpers';
 import { newGame, squareFromName, type GameState } from '../games/chess/rules/rules';
 import type { GameScreenProps } from '../games/types';
@@ -46,6 +47,36 @@ beforeEach(() => {
 });
 
 describe('Chess', () => {
+  it('lands the castle once and takes an en passant pawn as the attacker arrives', () => {
+    const castle = playSan(newGame(), 'e4 e5 Nf3 Nc6 Bc4 Bc5');
+    expect(chessGame.sounds(castle, playSan(castle, 'O-O'), false)).toEqual([
+      { name: 'slide', delay: 0 },
+      { name: 'piece', delay: 505 },
+    ]);
+    const before = playSan(newGame(), 'e4 h6 e5 d5');
+    const capture = chessGame.sounds(before, playSan(before, 'exd6'), false);
+    expect(capture.map((c) => c.name)).toEqual(['slide', 'take', 'piece']);
+    expect(capture[1].delay).toBe(capture[2].delay);
+  });
+
+  it('waits for the last capture before sounding checkmate', async () => {
+    keep(playSan(newGame(), 'e4 e5 Bc4 Nc6 Qh5 Nf6'));
+    jest.useFakeTimers();
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await resume();
+      await square('h5');
+      await square('f7');
+      await act(async () => jest.advanceTimersByTime(900));
+      expect(cue.mock.calls).toEqual([['slide'], ['take'], ['piece']]);
+      await act(async () => jest.advanceTimersByTime(150));
+      expect(cue.mock.calls.at(-1)).toEqual(['win']);
+    } finally {
+      cue.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it('sounds a capture and check in order, and cancels a pending landing on Undo', async () => {
     keep(playSan(newGame(), 'e4 d5 exd5'));
     jest.useFakeTimers();
@@ -170,6 +201,26 @@ describe('Chess', () => {
     expect(card('black')).toMatch(/^Black, to play/);
   });
 
+  it('keeps the winner visible at both ends on a compact screen with large text', async () => {
+    const phone = Dimensions.get('window');
+    const small = { width: 360, height: 640, scale: 2, fontScale: 2 };
+    try {
+      await act(async () => Dimensions.set({ window: small, screen: small }));
+      keep(playSan(newGame(), 'f3 e5 g4 Qh4#'));
+      await resume();
+      expect(status()).toBe('Black wins');
+      expect(screen.getByTestId('chess-status-top')).toHaveTextContent('Black wins');
+      await tap('chess-result-details');
+      expect(screen.getByText('Checkmate! Black wins.')).toBeTruthy();
+      await tap('sheet-close');
+      expect(screen.queryByText('Checkmate! Black wins.')).toBeNull();
+      await tap('chess-result-details-top');
+      expect(screen.getByText('Checkmate! Black wins.')).toBeTruthy();
+    } finally {
+      await act(async () => Dimensions.set({ window: phone, screen: phone }));
+    }
+  });
+
   it('says who won by checkmate, and offers a new game', async () => {
     keep(playSan(newGame(), 'f3 e5 g4 Qh4#'));
     await resume();
@@ -203,10 +254,13 @@ describe('Chess', () => {
       // On the board, a white pawn waits hidden on d5 while the black pawn is carried away.
       expect(label('d5')).toBe('d5, white pawn');
       const [taken, mover] = screen.getByTestId('move-motion', { includeHiddenElements: true }).props.children;
+      const landing = within(screen.getByTestId('sq-d5')).getByTestId('chess-landing', { includeHiddenElements: true });
+      expect(landing).toHaveStyle({ opacity: 0 });
       expect(taken).toHaveLength(1);
       expect(mover).toBeTruthy();
       await act(async () => jest.runAllTimers());
       expect(gliding()).toBeNull();
+      expect(screen.queryByTestId('chess-landing')).toBeNull();
     } finally {
       jest.useRealTimers();
     }
@@ -251,7 +305,7 @@ describe('Chess', () => {
     await tap('chess-play-human');
     await square('e2');
     await square('e4');
-    expect(chessParts.summary()).toEqual({ inProgress: true });
+    expect(chessParts.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Chess {...props()} />);
     expect(label('e4')).toBe('e4, white pawn');
@@ -279,6 +333,28 @@ describe('Chess online', () => {
 
   beforeEach(() => {
     fake = new FakeChess();
+  });
+
+  it('sounds one landing for an unseen opening move and keeps a manual replay quiet', async () => {
+    const id = fake.open(PEER, 'white', ME);
+    fake.join(ME, id);
+    fake.move(PEER, id, 1, { from: S('e2'), to: S('e4') });
+    const cue = jest.spyOn(sound, 'play');
+    try {
+      await openLater(id);
+      await settle();
+      expect(label('e2')).toBe('e2, white pawn');
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, REPLAY_MS + 100)));
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 780)));
+      expect(label('e4')).toBe('e4, white pawn');
+      expect(cue.mock.calls).toEqual([['piece']]);
+      await tap('chess-last-move');
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, REPLAY_MS + 100)));
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 780)));
+      expect(cue.mock.calls).toEqual([['piece']]);
+    } finally {
+      cue.mockRestore();
+    }
   });
 
   it('shows a move missed behind the menu and lets the player watch it again without sending a turn', async () => {

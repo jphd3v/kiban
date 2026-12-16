@@ -6,7 +6,8 @@ import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
 import type { SeatedGame } from '../seated/types';
 import type { GameScreenProps } from '../types';
-import { Board, type BoardMarks } from './Board';
+import { CONTACT_MS } from '../../ui/SetDown';
+import { Board, type BoardMarks, flipDelay, FLIP_MS } from './Board';
 import { ReversiApi, SEATS, type GameRow } from './online/api';
 import { matchRules } from './online/match';
 import { matchPassText, matchStatus } from './onlineText';
@@ -57,10 +58,10 @@ export const reversiGame: SeatedGame<Color, number, GameState, GameRow> = {
   botDelay: (game) => (game.passed ? PASS_DELAY_MS : BOT_DELAY_MS),
   sounds: (before, after, still) => {
     const square = turnOfMove(after.moves.at(-1))!;
-    const many = flips(before.board, before.toPlay, square).length > 1;
-    const flip = still ? 85 : 225;
-    const sounds = [cue('disc'), cue(many ? 'flips' : 'flip', flip)];
-    if (after.passed) sounds.push(cue('pass', flip + 195));
+    const waves = new Set(flips(before.board, before.toPlay, square).map((s) => flipDelay(square, s)));
+    const flip = still ? 85 : Math.min(...waves) + FLIP_MS / 2;
+    const sounds = [cue('disc', still ? 0 : CONTACT_MS), cue(waves.size === 1 ? 'flip' : waves.size === 2 ? 'flipPair' : 'flips', flip)];
+    if (after.passed) sounds.push(cue('pass', still ? 280 : Math.max(...waves) + FLIP_MS + 60));
     return sounds;
   },
   words: {

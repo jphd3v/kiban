@@ -68,6 +68,7 @@ export interface GameScreenProps {
 export interface GameSummary {
   /** The game has a saved game to continue. */
   inProgress: boolean;
+  opponent?: 'human' | 'bot' | 'online';
 }
 
 /** A game's part of the shared profile, loaded without mounting its screen. */

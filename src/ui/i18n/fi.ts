@@ -1,4 +1,11 @@
 export const fi: Readonly<Record<string, string>> = {
+  'Tap a dot to jump.': 'Hyppää napauttamalla pistettä.',
+  'Play again': 'Pelaa uudelleen',
+  'View final board': 'Katso loppuasema',
+  'in a mill': 'myllyssä',
+  'winning five': 'voittorivissä',
+  Replay: 'Katso peli',
+  'Enter your name and choose an animal if you like.': 'Kirjoita nimesi ja valitse halutessasi eläin.',
   'Someone already has that animal. Please choose another.': 'Joku on jo valinnut tämän eläimen. Valitse toinen.',
   '{animal}, already chosen': '{animal}, jo valittu',
   'Show all {n} animals': 'Näytä kaikki {n} eläintä',
@@ -385,8 +392,6 @@ export const fi: Readonly<Record<string, string>> = {
     'Laudalla on vielä vallattavaa tilaa. Napauta Passaa uudelleen passataksesi silti.',
   Start: 'Aloita',
   Profile: 'Profiili',
-  'Before your first game, tell the game your name and how much you have played.':
-    'Kerro ennen ensimmäistä peliä nimesi ja kuinka paljon olet pelannut.',
   'Start playing': 'Aloita pelaaminen',
   'Set when you started. Your rank follows your games.': 'Valittu, kun aloitit. Tasosi seuraa pelejäsi.',
   'Welcome!': 'Tervetuloa!',

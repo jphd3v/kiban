@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BotNet, Level, LEVELS } from '../../../go/rating';
 import { Color, maxHandicap } from '../../../go/rules';
 import { BOT_LEVELS, type BoardSize, type BotLevel, type Opponent } from '../../../go/session';
@@ -96,6 +96,8 @@ export function Setup(
     </Dimmed>
   );
 
+  const { height, fontScale } = useWindowDimensions();
+  const compact = height < 800 && fontScale > 1.3;
   const header = dim(
     <View style={styles.setupHeader}>
       <IconButton label={t('Back')} icon="arrow-back" testID="hub-back" size={44} onPress={p.onBack} />
@@ -107,8 +109,9 @@ export function Setup(
   if (vsBot && !p.levelAsked)
     return (
       <>
-        {header}
+        {!compact && header}
         <ScrollView style={own.scroll} contentContainerStyle={own.body} persistentScrollbar>
+          {compact && header}
           <View style={styles.section}>
             <Text style={styles.label}>{t('Your level')}</Text>
             <LevelChoice level={null} onChoose={p.onLevel} testID="hub-level" />
@@ -121,8 +124,9 @@ export function Setup(
   // Start, or the question before it replaces a game, stays in reach at the foot while the choices above it scroll.
   return (
     <View style={own.fill}>
-      {header}
+      {!compact && header}
       <ScrollView style={own.scroll} contentContainerStyle={own.body} persistentScrollbar>
+        {compact && header}
         {isNew(p.profile.level) &&
           dim(
             <View style={styles.recommended}>
@@ -294,7 +298,7 @@ export function Setup(
         </View>
       ) : (
         <Button
-          label={t('Start game')}
+          label={compact ? `${t('Start game')} · ${size}×${size}` : t('Start game')}
           icon="play"
           variant="primary"
           testID="hub-start"

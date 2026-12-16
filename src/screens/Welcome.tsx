@@ -151,7 +151,7 @@ export function Welcome(p: WelcomeProps) {
 
       {step === 'about' && (
         <>
-          <Text style={styles.hint}>{t('Before your first game, tell the game your name and how much you have played.')}</Text>
+          <Text style={styles.hint}>{t('Enter your name and choose an animal if you like.')}</Text>
           <View style={styles.section}>
             <Text style={styles.label}>{t('Your name')}</Text>
             <TextInput
@@ -209,6 +209,16 @@ export function Welcome(p: WelcomeProps) {
 
       {step === 'family' && (
         <>
+          {!signedIn && (
+            <Button
+              label={t('Play on this device')}
+              variant="primary"
+              testID="welcome-done"
+              disabled={busy}
+              busy={busy}
+              onPress={() => void start()}
+            />
+          )}
           <Text style={styles.hint}>{t('Online you play others on their own phones. You can also sign in later from your profile.')}</Text>
           <AccountPanel account={p.account} title={t('Play online (optional)')} hint={null} />
           {joining && (
@@ -230,7 +240,7 @@ export function Welcome(p: WelcomeProps) {
               )}
             </View>
           )}
-          <StartButton busy={busy} disabled={false} onPress={() => void start()} />
+          {signedIn && <StartButton busy={busy} disabled={false} onPress={() => void start()} />}
         </>
       )}
 

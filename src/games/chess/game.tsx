@@ -1,3 +1,4 @@
+import { haptic } from '../../ui/haptics';
 /** Chess as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
@@ -19,7 +20,6 @@ import { botTurnAt } from './rules/bot';
 import { DEFAULT_LEVEL, LEVELS } from './rules/levels';
 import {
   EMPTY,
-  KING,
   PAWN,
   colorOf,
   inCheck,
@@ -57,10 +57,10 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
   sounds: (before, after, still) => {
     const turn = turnOfMove(after.moves.at(-1))!;
     const kind = kindOf(before.board[turn.from]);
-    const taken = before.board[turn.to] !== EMPTY || (kind === PAWN && turn.to === before.enPassant);
-    const castle = kind === KING && Math.abs(turn.to - turn.from) === 2;
+    const enPassant = kind === PAWN && turn.to === before.enPassant;
+    const taken = before.board[turn.to] !== EMPTY || enPassant;
     const accent = after.result ? undefined : turn.promotion ? 'crown' : inCheck(after) ? 'check' : undefined;
-    return glideSounds('piece', turn, { still, taken, castle, accent });
+    return glideSounds('piece', turn, { still, taken, enPassant, accent });
   },
   words: {
     notation: (m) =>
@@ -104,10 +104,16 @@ export const chessGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     const onTap = (s: number) => {
       if (looking) return onLatest();
       if (!game || !canAct) return;
-      if (colorOf(game.board[s]) === game.toPlay) return setPick(s === pick ? null : s);
+      if (colorOf(game.board[s]) === game.toPlay) {
+        void haptic('tick');
+        return setPick(s === pick ? null : s);
+      }
       if (pick !== null && targets(game, pick).includes(s)) {
         const turn = { from: pick, to: s };
-        if (reachesLastRow(game, turn)) return setPromoting(turn);
+        if (reachesLastRow(game, turn)) {
+          void haptic('tick');
+          return setPromoting(turn);
+        }
         commit(turn);
         return;
       }

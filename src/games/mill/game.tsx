@@ -1,3 +1,5 @@
+import { CONTACT_MS } from '../../ui/SetDown';
+import { haptic } from '../../ui/haptics';
 /** Nine Men's Morris as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { cue } from '../../ui/sound';
@@ -41,7 +43,7 @@ import { styleOf, turnOfMove, turnsOf, valueOf } from './rules/style';
 export const mill = seatedParts<Color, GameRow, MillApi, GameState>('mill', MillApi, replay);
 
 function counterSounds(turn: Turn, still: boolean) {
-  if (still || turn.kind === 'place') return [cue('counter')];
+  if (still || turn.kind === 'place') return [cue('counter', still ? 0 : CONTACT_MS)];
   const a = gridOf(turn.from);
   const b = gridOf(turn.to);
   return [cue('slide'), cue('counter', stepDuration(Math.hypot(a.column - b.column, a.row - b.row)))];
@@ -66,7 +68,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     if (started) return [cue('take')];
     const turn = turnOfMove(after.moves.at(-1))!;
     const sounds = counterSounds(turn, still);
-    if (turn.remove !== undefined) sounds.push(cue('take', sounds.at(-1)!.delay + 145));
+    if (turn.remove !== undefined) sounds.push(cue('take', still ? 85 : sounds.at(-1)!.delay));
     return sounds;
   },
   words: {
@@ -114,6 +116,7 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
       const r = step(g, turn);
       if (!r.ok) return;
       if (r.mill && removable(r.board, other(g.toPlay)).length > 0) {
+        void haptic('light');
         playSounds(counterSounds(turn, still));
         setPick(null);
         setPending(turn);
@@ -127,7 +130,10 @@ export const millGame: SeatedGame<Color, Turn, GameState, GameRow> = {
         return;
       }
       if (phaseOf(game, game.toPlay) === 'placing') return attempt(game, { kind: 'place', to: p });
-      if (game.board[p] === cellOf(game.toPlay)) return setPick(p);
+      if (game.board[p] === cellOf(game.toPlay)) {
+        if (p !== pick) void haptic('tick');
+        return setPick(p);
+      }
       if (pick !== null && targets(game, pick).includes(p)) return attempt(game, { kind: 'move', from: pick, to: p });
       setPick(null);
     };

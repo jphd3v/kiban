@@ -21,6 +21,7 @@ export function useBoardTouch({
   cell,
   aimColor,
   aimAtOnce,
+  preview,
   showLiberties,
   onTap,
 }: {
@@ -29,6 +30,7 @@ export function useBoardTouch({
   cell: number;
   aimColor: Color | null;
   aimAtOnce: boolean;
+  preview: number | null;
   showLiberties: boolean;
   onTap: (point: number) => void;
 }) {
@@ -50,10 +52,12 @@ export function useBoardTouch({
 
   // The finger covers the stone it aims, so the guide lines reach past it on both sides.
   const [aim, setAim] = useState<number | null>(null);
+  const aimed = useRef<number | null>(null);
   const aimAt = (p: number | null) => {
-    if (p === aim) return;
+    if (p === aimed.current) return;
+    aimed.current = p;
     setAim(p);
-    if (p !== null && game.board[p] === EMPTY) void haptic('tick');
+    if (p !== null && p !== preview && game.board[p] === EMPTY) void haptic('tick');
   };
   // Where the finger is and where it landed, for aiming that waits for a drag or a rest.
   const finger = useRef<{ start: number | null; at: number | null; aiming: boolean }>({ start: null, at: null, aiming: false });
@@ -83,7 +87,7 @@ export function useBoardTouch({
   const stopAim = () => {
     clearTimeout(aimTimer.current);
     finger.current = { start: null, at: null, aiming: false };
-    setAim(null);
+    aimAt(null);
   };
 
   // Resting a finger on a stone shows its group's liberties; lifting it then places nothing.

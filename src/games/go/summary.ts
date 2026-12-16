@@ -5,5 +5,6 @@ import type { GameSummary } from '../types';
 export function goSummary(account: { id: string } | null): GameSummary {
   const saved = loadGame();
   const unfinished = !!saved && saved.game.phase !== 'over' && saved.game.moves.length > 0;
-  return { inProgress: unfinished || !!loadOnlineGame(account?.id) };
+  if (loadOnlineGame(account?.id)) return { inProgress: true, opponent: 'online' };
+  return unfinished ? { inProgress: true, opponent: saved.settings.opponent === 'ai' ? 'bot' : 'human' } : { inProgress: false };
 }

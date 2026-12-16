@@ -1,3 +1,4 @@
+import { haptic } from '../../ui/haptics';
 /** Checkers as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { JUMP_MS, jumpBotDelay, stepDuration } from '../../ui/useMoveMotion';
@@ -138,13 +139,18 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
       if (!game || !canAct) return;
       // The moving piece, tapped where it stands now, starts the turn over.
       if (path && s === path[path.length - 1]) {
+        void haptic('tick');
         if (building) playSounds([cue('undo')]);
         return setPath(null);
       }
-      if (!building && pieces.includes(s)) return setPath([s]);
+      if (!building && pieces.includes(s)) {
+        void haptic('tick');
+        return setPath([s]);
+      }
       if (path && nextSquares(game, path).includes(s)) {
         const settled = settle(game, [...path, s]);
         if (!settled.turn) {
+          void haptic('light');
           playSounds(jumpSounds(settled.path.length - path.length, still));
           return setPath(settled.path);
         }
@@ -177,9 +183,11 @@ export const checkersGame: SeatedGame<Color, Turn, GameState, GameRow> = {
         ),
       hint: building
         ? t('Keep jumping: tap the next square.')
-        : capturing
-          ? t('You must jump: tap a piece with a ring.')
-          : t('Tap a piece, then a marked square.'),
+        : capturing && path
+          ? t('Tap a dot to jump.')
+          : capturing
+            ? t('You must jump: tap a piece with a ring.')
+            : t('Tap a piece, then a marked square.'),
       card: (p) => {
         if (!game) return null;
         const left = game.board.filter((x) => colorOf(x) === other(p.color)).length;

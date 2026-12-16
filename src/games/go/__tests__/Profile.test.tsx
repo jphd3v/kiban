@@ -42,6 +42,7 @@ it('gives Stats the level and the finished games, which open at a tap', async ()
   );
   expect(screen.getByTestId('hub-level-value')).toHaveTextContent(`Beginner · ${rankName(150)}`);
   const history = screen.getByTestId('history-00000000-0000-4000-8000-000000000001');
+  expect(history).toHaveTextContent(/Replay/);
   expect(history).toHaveTextContent(/Bot/);
   expect(history).toHaveTextContent(/9×9/);
   await fireEvent.press(history);

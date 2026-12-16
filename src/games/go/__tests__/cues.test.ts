@@ -75,7 +75,7 @@ describe('cueFor', () => {
     expect(names(cueFor(scoring, over, { viewer: null }))).toEqual(['win']);
     expect(names(cueFor(scoring, over, { viewer: 'black' }))).toEqual(['win']);
     expect(names(cueFor(scoring, over, { viewer: 'white' }))).toEqual(['end']);
-    expect(cueFor(scoring, over, { viewer: 'white' })?.haptic).toBe('success');
+    expect(cueFor(scoring, over, { viewer: 'white' })?.haptic).toBeNull();
   });
 
   it('when the board counts the score first, the result waits for the count to end', () => {

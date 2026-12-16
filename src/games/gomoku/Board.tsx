@@ -26,12 +26,14 @@ export const Board = memo(function Board({
   game,
   width,
   aimColor,
+  looking,
   onTap,
 }: {
   game: GameState;
   width: number;
   /** The colour a tap places, or null while the player can't place one. */
   aimColor: Color | null;
+  looking: boolean;
   /** The language the point labels are read in: the board is memoised, so a change must redraw it. */
   language: Language;
   onTap: (point: number) => void;
@@ -94,7 +96,7 @@ export const Board = memo(function Board({
       testID="gomoku-board"
       style={{ width, height: width }}
       onLayout={() => measure()}
-      onStartShouldSetResponder={() => true}
+      onStartShouldSetResponder={() => looking || !!aimColor}
       onResponderGrant={(e) => {
         const { pageX, pageY } = e.nativeEvent;
         const landed = pointAt(e);
@@ -114,7 +116,7 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const p = pointAt(e) ?? aim;
         stop();
-        if (p !== null && aimColor) onTap(p);
+        if (p !== null && (looking || aimColor)) onTap(p);
       }}
       onResponderTerminate={stop}
     >
@@ -141,9 +143,16 @@ export const Board = memo(function Board({
             testID={`pt-${name}`}
             pointerEvents="none"
             accessible
-            accessibilityLabel={`${name}, ${color === 'black' ? t('black stone') : color === 'white' ? t('white stone') : t('empty')}`}
+            accessibilityLabel={[
+              name,
+              color === 'black' ? t('black stone') : color === 'white' ? t('white stone') : t('empty'),
+              p === lastPoint ? t('last move') : null,
+              five?.includes(p) ? t('winning five') : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
             accessibilityActions={[{ name: 'activate' }]}
-            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && aimColor && onTap(p)}
+            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && (looking || aimColor) && onTap(p)}
             style={[styles.point, { left: x, top: y, width: cell, height: cell }]}
           >
             {color && (

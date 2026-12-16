@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentType, ReactNode, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { invitationsText, yourMoveText } from '../ui/familyText';
 import { t } from '../ui/i18n';
@@ -13,6 +13,7 @@ export interface GameCard {
   id: string;
   name: string;
   inProgress?: boolean;
+  opponent?: 'human' | 'bot' | 'online';
   yourMove?: number;
   /** The online game that waits for the player's move, when exactly one does. */
   yourMoveGame?: string;
@@ -41,7 +42,11 @@ export function continueTo(g: GameCard): CardDestination {
 /** What waits in a game, on its card: a game to go on with or an invitation; nothing when the game only waits to be played. */
 function action(g: GameCard): { detail?: string; badge?: { count: number; label: string } } {
   if (g.yourMove) return { detail: t('Continue'), badge: { count: g.yourMove, label: yourMoveText(g.yourMove) } };
-  if (g.inProgress) return { detail: t('Continue') };
+  if (g.inProgress) {
+    const mode =
+      g.opponent === 'human' ? t('Face to face') : g.opponent === 'bot' ? t('Bot') : g.opponent === 'online' ? t('Online') : null;
+    return { detail: mode ? `${t('Continue')} · ${mode}` : t('Continue') };
+  }
   if (g.invitations) return { detail: t('Accept an invitation'), badge: { count: g.invitations, label: invitationsText(g.invitations) } };
   return {};
 }
@@ -74,6 +79,16 @@ export function GamesScreen(p: {
   // Where each row's sketch is, for the splash's sketches to fly into; the rows' own stay hidden until they land.
   const slots = useRef(new Map<string, View | null>()).current;
   const splash = !!p.intro;
+  const { height, fontScale } = useWindowDimensions();
+  const scrollFooter = height < 800 && fontScale > 1.3;
+  const footer = (
+    <MenuFooter
+      onFeedback={p.onFeedback}
+      onStats={p.onStats}
+      onSettings={p.onSettings}
+      testIDs={{ feedback: 'games-feedback', stats: 'games-stats', settings: 'games-settings', about: 'games-about' }}
+    />
+  );
   const online = p.waiting === undefined ? t('Play online with your family') : t('Online');
   return (
     <View style={styles.frame}>
@@ -134,13 +149,9 @@ export function GamesScreen(p: {
               onPress={() => p.onOpen(g.id, continueTo(g))}
             />
           ))}
+          {scrollFooter && footer}
         </ScrollView>
-        <MenuFooter
-          onFeedback={p.onFeedback}
-          onStats={p.onStats}
-          onSettings={p.onSettings}
-          testIDs={{ feedback: 'games-feedback', stats: 'games-stats', settings: 'games-settings', about: 'games-about' }}
-        />
+        {!scrollFooter && footer}
       </View>
       {splash && <GamesSplash games={p.games} slots={slots} testID="games-splash" onClose={p.onIntroDone ?? (() => {})} />}
     </View>

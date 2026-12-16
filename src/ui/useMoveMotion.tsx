@@ -1,16 +1,17 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from './motion';
+import { CONTACT_MS } from './SetDown';
 import { CaptureTally } from './SeatCard';
 
 /** Longer moves take longer, up to the point where they would hold up the next turn. */
 const MAX_GLIDE_MS = 640;
-const MAX_TAKE_MS = 660;
+export const MAX_TAKE_MS = 620;
 export const JUMP_MS = 360;
 export const glideDuration = (squares: number) => Math.min(MAX_GLIDE_MS, 425 + 40 * squares);
 export const stepDuration = (squares: number) => Math.min(455, 300 + 33 * squares);
-/** How far ahead of the mover's arrival, in steps, a piece it lands on starts to leave. */
-const LEAD = 0.3;
+/** Fraction of the last step when a piece on the landing square starts to leave. */
+export const CAPTURE_AT = 0.7;
 /** A board change that touches more squares than this is not one move (a new game, another game loaded). */
 const MAX_CHANGED = 16;
 
@@ -37,7 +38,7 @@ function between(p: { x: number; y: number }, a: { x: number; y: number }, b: { 
 
 /** A piece crossing the whole board needs longer to reach the player's card. */
 export function captureDuration(squares: number) {
-  return Math.min(MAX_TAKE_MS, 530 + 16 * squares);
+  return Math.min(MAX_TAKE_MS, 480 + 15 * squares);
 }
 
 type Position = { board: readonly number[] };
@@ -98,7 +99,7 @@ export function motionOf<P>(
     const at = o.cell(s);
     const hop = o.jumps ? points.findIndex((a, i) => i < steps && between(at, a, points[i + 1])) : -1;
     // A jumped piece leaves as the mover passes overhead. In Mill the capture follows the landing.
-    const afterStep = hop >= 0 ? hop + 0.5 : steps && s === landing ? steps - LEAD : steps;
+    const afterStep = hop >= 0 ? hop + 0.5 : steps && s === landing ? steps - 1 + CAPTURE_AT : steps;
     taken.push({ at, piece: was, after: afterStep });
   }
   return steps || taken.length ? { path: points, mover, landing, taken, companion } : null;
@@ -128,7 +129,7 @@ export function useMoveMotion<P>(p: {
   jumps?: boolean;
   /** A removal chosen separately after the mover has already landed. */
   removed?: number;
-}): { hidden: readonly number[]; layer: ReactNode; still: boolean } {
+}): { hidden: readonly number[]; layer: ReactNode; still: boolean; progress?: Animated.Value } {
   const still = useReduceMotion();
   const tally = useContext(CaptureTally);
   const layerRef = useRef<View>(null);
@@ -136,7 +137,9 @@ export function useMoveMotion<P>(p: {
   const { size, glide } = p;
   const move = p.path?.join(' ') ?? '';
   const [seen, setSeen] = useState({ board: p.board, move, removed: p.removed });
-  const [motion, setMotion] = useState<(Motion<P> & { jumping: boolean; progress: Animated.Value; exits: Animated.Value[] }) | null>(null);
+  const [motion, setMotion] = useState<
+    (Motion<P> & { placing: boolean; jumping: boolean; progress: Animated.Value; exits: Animated.Value[] }) | null
+  >(null);
   if (seen.board !== p.board || seen.move !== move || seen.removed !== p.removed) {
     setSeen({ board: p.board, move, removed: p.removed });
     // Choosing the victim of a mill changes only its point. The stone that closed the mill is already in place.
@@ -151,7 +154,13 @@ export function useMoveMotion<P>(p: {
           : motionOf(seen.board, p.board, path, { empty: p.empty, side: p.side, cell: p.cell, jumps: !!p.jumps });
       setTarget(null);
       setMotion(
-        next && { ...next, jumping: !!p.jumps, progress: new Animated.Value(0), exits: next.taken.map(() => new Animated.Value(0)) },
+        next && {
+          ...next,
+          placing: seen.move !== move && path?.length === 1,
+          jumping: !!p.jumps,
+          progress: new Animated.Value(0),
+          exits: next.taken.map(() => new Animated.Value(0)),
+        },
       );
     }
   }
@@ -187,7 +196,7 @@ export function useMoveMotion<P>(p: {
     });
     const exits = motion.taken.map(({ at, after }, i) => {
       const step = Math.floor(after);
-      const delay = times[step] + (after - step) * ((times[step + 1] ?? times[step]) - times[step]);
+      const delay = motion.placing ? CONTACT_MS : times[step] + (after - step) * ((times[step + 1] ?? times[step]) - times[step]);
       return Animated.timing(motion.exits[i], {
         toValue: 1,
         delay,
@@ -234,13 +243,16 @@ export function useMoveMotion<P>(p: {
       {motion.taken.map(({ at, piece }, i) => {
         const exit = motion.exits[i];
         const translateX = Animated.multiply(exit, target ? target.x - at.x : captureExit(at.x, p.width, size));
-        const arc = !target && at.y < size / 2 ? size * 0.4 : -size * 0.4;
+        const arc = target ? -size * 0.22 : at.y < size / 2 ? size * 0.4 : -size * 0.4;
         const dy = target ? target.y - at.y : arc * 0.6;
         const translateY = exit.interpolate({
           inputRange: [0, 0.25, 0.5, 0.75, 1],
           outputRange: [0, dy * 0.25 + arc * 0.75, dy * 0.5 + arc, dy * 0.75 + arc * 0.75, dy],
         });
-        const scale = exit.interpolate({ inputRange: [0, 0.2, 0.55, 1], outputRange: [1, 1.04, 0.88, target ? 0.3 : 0.72] });
+        const scale = exit.interpolate({
+          inputRange: [0, 0.2, 0.55, 1],
+          outputRange: [1, 1.03, target ? 0.68 : 0.88, target ? 0.27 : 0.72],
+        });
         const opacity = target ? exit.interpolate({ inputRange: [0, 0.96, 1], outputRange: [1, 1, 0] }) : 1;
         return (
           <Animated.View
@@ -306,7 +318,7 @@ export function useMoveMotion<P>(p: {
   );
   const hidden = steps ? [motion.landing] : [];
   if (companion) hidden.push(companion.landing);
-  return { hidden, layer, still };
+  return { hidden, layer, still, progress };
 }
 
 const styles = StyleSheet.create({

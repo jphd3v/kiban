@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { haptic, setVibrationOn, vibrationOn } from './haptics';
 import { language as currentLanguage, Language, phoneLanguage, setLanguage } from './i18n';
 import { loadLanguage, saveLanguage } from './prefs';
@@ -31,10 +31,22 @@ export function usePref<T>(load: () => T, save: (v: T) => void) {
   };
 }
 
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function changed() {
+  for (const listener of listeners) listener();
+}
+
 /** Sound, vibration and language, remembered on the phone. */
 export function useAppChoices(): AppChoices {
-  const [sound, setSound] = useState(soundOn());
-  const [vibration, setVibration] = useState(vibrationOn());
+  const sound = useSyncExternalStore(subscribe, soundOn);
+  const vibration = useSyncExternalStore(subscribe, vibrationOn);
   // Null follows the phone's language.
   const [chosenLanguage, setChosenLanguage] = useState<Language | null>(() => {
     const saved = loadLanguage();
@@ -56,7 +68,7 @@ export function useAppChoices(): AppChoices {
       value: sound,
       set: (on) => {
         setSoundOn(on);
-        setSound(on);
+        changed();
         if (on) play('stone');
       },
     },
@@ -64,7 +76,7 @@ export function useAppChoices(): AppChoices {
       value: vibration,
       set: (on) => {
         setVibrationOn(on);
-        setVibration(on);
+        changed();
         if (on) void haptic('light');
       },
     },

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, IconButton } from './Buttons';
 import { t } from './i18n';
 import { LastMove } from './LastMove';
 import { GameMenu, MenuFooter, TextLink } from './Menu';
-import { CaptureTally } from './SeatCard';
+import { CaptureTally, TallyLight } from './SeatCard';
+import { Sheet } from './Sheet';
 import { colors, fonts } from './theme';
 import type { LookBack } from './useLookBack';
 
@@ -27,6 +28,10 @@ export function GameBoardLayout({
   choices,
   notice,
   finished,
+  compact,
+  shortResult,
+  resultLight,
+  tallyLight,
   onNewGame,
   loading,
   family,
@@ -58,6 +63,10 @@ export function GameBoardLayout({
   choices?: ReactNode;
   notice: string | null;
   finished?: boolean;
+  compact?: boolean;
+  shortResult?: string | null;
+  resultLight?: Animated.Value;
+  tallyLight?: Animated.Value;
   onNewGame?: () => void;
   /** The online game is being fetched: a spinner stands beside the notice. */
   loading?: boolean;
@@ -115,22 +124,30 @@ export function GameBoardLayout({
       ? t('A new move came in. Tap Latest to see it.')
       : t('Looking back: move {n} of {total}', { n: look.shown, total: look.total });
   const result = finished && !earlier;
-  const text = (far: boolean) => (
-    <Text
-      style={[styles.status, result && styles.result]}
-      testID={far && result ? `${id}-status-top` : `${id}-status`}
-      accessibilityRole={result ? 'header' : undefined}
-      accessibilityLiveRegion={far && result ? 'none' : 'polite'}
-    >
-      {shownNotice ?? ''}
-    </Text>
-  );
+  const summary = result && shortResult && shortResult !== shownNotice ? shortResult : null;
+  const text = (far: boolean) =>
+    summary && shownNotice ? (
+      <ResultSummary id={id} far={far} summary={summary} notice={shownNotice} />
+    ) : (
+      <Text
+        style={[styles.status, result && styles.result]}
+        testID={far && result ? `${id}-status-top` : `${id}-status`}
+        accessibilityRole={result ? 'header' : undefined}
+        accessibilityLiveRegion={far && result ? 'none' : 'polite'}
+      >
+        {shownNotice ?? ''}
+      </Text>
+    );
   const status = (far: boolean) => (
     <View style={[styles.statusSlot, far && styles.flipped]} testID={`${id}-${far ? 'far' : 'near'}-status`}>
       {(result || !facing || far === topTurn) && (
         <ScrollView key={result ? 'result' : 'notice'} contentContainerStyle={styles.message} persistentScrollbar>
           {loading && <ActivityIndicator size="small" color={colors.accent} testID={`${id}-loading`} />}
-          {text(far)}
+          {result && resultLight ? (
+            <Animated.View style={{ opacity: resultLight, alignSelf: 'stretch', alignItems: 'center' }}>{text(far)}</Animated.View>
+          ) : (
+            text(far)
+          )}
         </ScrollView>
       )}
     </View>
@@ -142,56 +159,64 @@ export function GameBoardLayout({
         <TextLink label={t('Games')} icon="arrow-back" testID={`${id}-games`} onPress={onGames} />
         {!facing && !choices && options}
       </View>
-      <View style={[styles.area, !!choices && styles.withMenu]} testID={`${id}-board-area`}>
-        {!choices && (facing ? status(true) : <View style={styles.spacer} />)}
-        {!choices && (
-          <View style={[styles.end, facing && styles.flipped]} testID={`${id}-top-player`}>
-            <CaptureTally value={lastMove?.top ? tally : null}>{top}</CaptureTally>
-            {lastMove?.top && move}
-            {presence && (
-              <View style={styles.presence} accessible accessibilityLabel={presence} testID={`${id}-presence`}>
-                <Ionicons
-                  name={connected ? 'cloud-done-outline' : 'cloud-offline-outline'}
-                  size={20}
-                  color={!connected ? colors.danger : online ? colors.online : colors.textMuted}
-                />
-                {/* An online opponent needs only the green icon; the text says when they were last seen. */}
-                {!(connected && online) && (
-                  <Text style={[styles.presenceText, !connected && styles.offline]} numberOfLines={1}>
-                    {presence}
-                  </Text>
-                )}
-              </View>
-            )}
-            {facing && farOptions}
+      <TallyLight value={tallyLight}>
+        <View style={[styles.area, !!choices && styles.withMenu]} testID={`${id}-board-area`}>
+          {!choices && (facing ? status(true) : <View style={styles.spacer} />)}
+          {!choices && (
+            <View style={[styles.end, compact && styles.compact, facing && styles.flipped]} testID={`${id}-top-player`}>
+              <CaptureTally value={lastMove?.top ? tally : null}>{top}</CaptureTally>
+              {lastMove?.top && move}
+              {presence && (
+                <View style={styles.presence} accessible accessibilityLabel={presence} testID={`${id}-presence`}>
+                  <Ionicons
+                    name={connected ? 'cloud-done-outline' : 'cloud-offline-outline'}
+                    size={20}
+                    color={!connected ? colors.danger : online ? colors.online : colors.textMuted}
+                  />
+                  {/* An online opponent needs only the green icon; the text says when they were last seen. */}
+                  {!(connected && online) && (
+                    <Text style={[styles.presenceText, !connected && styles.offline]} numberOfLines={1}>
+                      {presence}
+                    </Text>
+                  )}
+                </View>
+              )}
+              {facing && farOptions}
+            </View>
+          )}
+          <View style={styles.boardSlot}>
+            <View
+              style={[styles.board, !!choices && styles.dimBoard]}
+              pointerEvents={choices ? 'none' : 'auto'}
+              importantForAccessibility={choices ? 'no-hide-descendants' : 'auto'}
+            >
+              <CaptureTally value={tally}>{children}</CaptureTally>
+              {earlier && <View pointerEvents="none" style={styles.lookingBack} testID={`${id}-looking-back`} />}
+            </View>
           </View>
-        )}
-        <View style={styles.boardSlot}>
-          <View
-            style={[styles.board, !!choices && styles.dimBoard]}
-            pointerEvents={choices ? 'none' : 'auto'}
-            importantForAccessibility={choices ? 'no-hide-descendants' : 'auto'}
-          >
-            <CaptureTally value={tally}>{children}</CaptureTally>
-            {earlier && <View pointerEvents="none" style={styles.lookingBack} testID={`${id}-looking-back`} />}
-          </View>
+          {choices && (
+            <GameMenu title={title} goal={goal} Emblem={Emblem}>
+              {choices}
+            </GameMenu>
+          )}
+          {!choices && (
+            <View style={[styles.end, compact && styles.compact]} testID={`${id}-bottom-player`}>
+              <CaptureTally value={lastMove && !lastMove.top ? tally : null}>{bottom}</CaptureTally>
+              {!lastMove?.top && move}
+              {facing && options}
+            </View>
+          )}
+          {!choices && status(false)}
         </View>
-        {choices && (
-          <GameMenu title={title} goal={goal} Emblem={Emblem}>
-            {choices}
-          </GameMenu>
-        )}
-        {!choices && (
-          <View style={styles.end} testID={`${id}-bottom-player`}>
-            <CaptureTally value={lastMove && !lastMove.top ? tally : null}>{bottom}</CaptureTally>
-            {!lastMove?.top && move}
-            {facing && options}
-          </View>
-        )}
-        {!choices && status(false)}
-      </View>
+      </TallyLight>
       {!choices && (
-        <View style={styles.steps} testID={`${id}-steps`}>
+        <Animated.View
+          style={[
+            styles.steps,
+            result && resultLight && { opacity: resultLight.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
+          ]}
+          testID={`${id}-steps`}
+        >
           {!look && undo && (
             <IconButton
               label={t('Undo')}
@@ -257,7 +282,7 @@ export function GameBoardLayout({
           {onNewGame && !earlier && (
             <Button label={t('New game')} icon="refresh" variant="primary" flex testID={`${id}-new-game`} onPress={onNewGame} />
           )}
-        </View>
+        </Animated.View>
       )}
       {choices && links && (
         <View style={styles.links}>
@@ -273,10 +298,45 @@ export function GameBoardLayout({
   );
 }
 
+function ResultSummary({ id, far, summary, notice }: { id: string; far: boolean; summary: string; notice: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        testID={`${id}-result-details${far ? '-top' : ''}`}
+        accessibilityRole="button"
+        accessibilityLabel={notice}
+        accessibilityState={{ expanded: open }}
+        accessibilityLiveRegion={far ? 'none' : 'polite'}
+        onPress={() => setOpen(true)}
+        style={styles.summary}
+      >
+        <Text
+          testID={far ? `${id}-status-top` : `${id}-status`}
+          style={[styles.status, styles.result, styles.short]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {summary}
+        </Text>
+        <Ionicons name="chevron-down" color={colors.accent} size={19} />
+      </Pressable>
+      {open && (
+        <Sheet visible from={far ? 'top' : 'bottom'} onClose={() => setOpen(false)}>
+          <Text style={[styles.status, styles.result, far && styles.flipped]}>{notice}</Text>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   menu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   end: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 4, gap: 12 },
+  compact: { paddingHorizontal: 8, paddingVertical: 2, gap: 6 },
+  summary: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  short: { fontSize: 18, lineHeight: 22, flexShrink: 1 },
   flipped: { transform: [{ rotate: '180deg' }] },
   boardSlot: { alignSelf: 'stretch', alignItems: 'center' },
   board: { borderRadius: 8, elevation: 8, shadowColor: '#000' },

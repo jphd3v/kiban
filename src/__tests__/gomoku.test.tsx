@@ -55,6 +55,8 @@ describe('Gomoku', () => {
       expect(cue).not.toHaveBeenCalled();
       await act(async () => jest.advanceTimersByTime(500));
       expect(status()).toBe('Bot wins');
+      expect(cue).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(100));
       expect(cue.mock.calls).toEqual([['stone']]);
       await act(async () => jest.advanceTimersByTime(500));
       expect(cue.mock.calls).toEqual([['stone'], ['end']]);
@@ -69,7 +71,7 @@ describe('Gomoku', () => {
     await tap('gomoku-play-human');
     expect(card('black')).toBe('Black, to play');
     await place('H8');
-    expect(label('H8')).toBe('H8, black stone');
+    expect(label('H8')).toBe('H8, black stone, last move');
     expect(card('white')).toBe('White, to play');
     await place('H8');
     expect(card('white')).toBe('White, to play');
@@ -80,6 +82,8 @@ describe('Gomoku', () => {
     await tap('gomoku-play-human');
     for (const name of ['A1', 'A3', 'B1', 'B3', 'C1', 'C3', 'D1', 'D3', 'E1']) await place(name);
     expect(status()).toBe('Black wins!');
+    expect(label('A1')).toContain('winning five');
+    expect(label('E1')).toContain('last move');
     expect(screen.getByTestId('gomoku-status-top')).toHaveTextContent('Black wins!');
     expect(screen.getByTestId('gomoku-status')).toHaveProp('accessibilityRole', 'header');
     expect(loadFinished('gomoku')).toEqual([
@@ -118,7 +122,7 @@ describe('Gomoku', () => {
       await tap('gomoku-you-white');
       await tap('gomoku-start');
       await act(async () => jest.runAllTimers());
-      expect(label('H8')).toBe('H8, black stone');
+      expect(label('H8')).toBe('H8, black stone, last move');
       expect(card('white')).toBe('Player, to play');
     } finally {
       jest.useRealTimers();
@@ -129,10 +133,10 @@ describe('Gomoku', () => {
     const first = await render(<Gomoku {...props()} />);
     await tap('gomoku-play-human');
     await place('H8');
-    expect(gomoku.summary()).toEqual({ inProgress: true });
+    expect(gomoku.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Gomoku {...props()} />);
-    expect(label('H8')).toBe('H8, black stone');
+    expect(label('H8')).toBe('H8, black stone, last move');
     expect(card('white')).toBe('White, to play');
   });
 });
@@ -174,6 +178,7 @@ describe('Gomoku online', () => {
     try {
       await place('J8');
       await settle();
+      await act(() => new Promise<void>((r) => setTimeout(r, 140)));
       expect(cue.mock.calls).toEqual([['stone']]);
     } finally {
       cue.mockRestore();
@@ -184,5 +189,10 @@ describe('Gomoku online', () => {
     ]);
     expect(card('black')).toBe('Jane Doe, to play');
     expect(fake.present.at(-1)).toBe(id);
+    await tap('gomoku-back');
+    expect(label('J8')).toBe('J8, empty');
+    await place('K8');
+    expect(screen.queryByTestId('gomoku-latest')).toBeNull();
+    expect(fake.games.get(id)!.events).toHaveLength(2);
   });
 });

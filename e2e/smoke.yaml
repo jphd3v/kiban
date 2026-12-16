@@ -50,7 +50,7 @@ appId: ${APP_ID}
     commands:
       - tapOn: { id: 'hub-discard' }
 - tapOn: { id: 'pt-D4' }
-- assertVisible: 'Tap again to place the stone'
+- assertVisible: 'Tap again to place the stone · D4'
 - tapOn: { id: 'pt-D4' }
 - assertVisible: 'D4, black stone'
 # Dragging from C3 to G7 leaves the preview at G7. Screen percentages fit the Medium Phone emulator,

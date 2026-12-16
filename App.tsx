@@ -281,7 +281,7 @@ export default function App() {
         {statsAt && (
           <MenuPage>
             <StatsPage
-              games={GAMES.map((g) => ({
+              games={listed.map((g) => ({
                 id: g.id,
                 name: t(g.name),
                 load: () => g.stats?.({ ...statsSource }) ?? Promise.resolve({ games: [] }),

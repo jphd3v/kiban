@@ -62,7 +62,9 @@ export function seatedParts<C extends string, Row extends SeatedRow<C>, A extend
     /** The game has a game to continue: an unfinished one on this phone. */
     summary: (): GameSummary => {
       const kept = load();
-      return { inProgress: !!kept && !kept.game.result && kept.game.moves.length > 0 };
+      return kept && !kept.game.result && kept.game.moves.length > 0
+        ? { inProgress: true, opponent: kept.saved.opponent }
+        : { inProgress: false };
     },
     /** The game's results for Stats: its games on this phone and the member's online ones. */
     stats: ({ account, connection, me }: StatsSource) =>

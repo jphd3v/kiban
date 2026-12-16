@@ -14,13 +14,13 @@ export function useMoveInput({ shown, needsConfirm }: { shown: ShownGame; needsC
   useEffect(() => setPreview(null), [shown.game]);
   const latest = useRef({ shown, needsConfirm, preview });
   latest.current = { shown, needsConfirm, preview };
-  const onTap = useCallback((p: number) => {
+  const onTap = useCallback((p: number, aimed = false) => {
     const { shown: s, needsConfirm: confirm, preview: shownPreview } = latest.current;
     const { game } = s;
     if (s.tapMode === 'ignore') return;
     if (s.tapMode === 'play' && game.phase === 'playing' && confirm && game.board[p] === EMPTY && isLegal(game, p) && shownPreview !== p) {
       setPreview(p);
-      void haptic('tick');
+      if (!aimed) void haptic('tick');
       return;
     }
     setPreview(null);

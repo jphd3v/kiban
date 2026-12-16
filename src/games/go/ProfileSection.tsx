@@ -82,10 +82,11 @@ export function GoHistory(p: GoHistoryProps) {
               style={styles.gameRow}
               testID={`history-${game.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${text.title}. ${text.result}. ${text.details}`}
+              accessibilityLabel={`${t('Replay')}. ${text.title}. ${text.result}. ${text.details}`}
               onPress={() => p.onOpenGame?.(game.id)}
             >
               {row}
+              <Text style={styles.replay}>{t('Replay')}</Text>
             </Pressable>
           ) : (
             <View key={game.id} style={styles.gameRow} testID={`history-${game.id}`}>
@@ -107,6 +108,7 @@ const styles = StyleSheet.create({
   confirmText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, textAlign: 'center' },
   confirmRow: { flexDirection: 'row', gap: 10 },
   gameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  replay: { fontFamily: fonts.semibold, color: colors.accent, fontSize: 14 },
   gameText: { flex: 1, gap: 2 },
   gameTitle: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.text },
 });

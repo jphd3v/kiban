@@ -33,6 +33,15 @@ export function CheckeredBoard({ width, last, picked }: { width: number; last: r
       {last.map((square, i) => mark(square, false, i))}
       {picked && mark(picked, true, 'picked')}
       <Grain width={8} height={8} />
+      {picked && (
+        <Path
+          transform={`translate(${picked.column} ${picked.row})`}
+          d="M.05 .31V.05H.31 M.69 .05H.95V.31 M.95 .69V.95H.69 M.31 .95H.05V.69"
+          stroke="#173D2B"
+          strokeWidth={0.065}
+          fill="none"
+        />
+      )}
       <Path d="M0 8V0H8" stroke="#FFF1C7" strokeOpacity={0.5} strokeWidth={0.07} fill="none" />
       <Path d="M0 8H8V0" stroke="#50260C" strokeOpacity={0.42} strokeWidth={0.1} fill="none" />
     </Svg>

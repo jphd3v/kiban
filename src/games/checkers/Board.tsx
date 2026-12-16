@@ -2,7 +2,6 @@ import { memo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CheckeredBoard } from '../../ui/CheckeredBoard';
 import { MoveTarget } from '../../ui/MoveTarget';
-import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
 import { colors } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
@@ -108,7 +107,6 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const s = squareAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
         if (s === null) return;
-        void haptic('tick');
         onTap(s);
       }}
     >

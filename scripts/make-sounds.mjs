@@ -122,6 +122,7 @@ export const SOUNDS = {
   counter: () => landing({ body: 532, rim: 1420, bright: 1940, seed: 64, bounce: 0.007, peak: 0.64 }),
   disc: () => landing({ body: 615, rim: 1770, bright: 2880, seed: 66, bounce: 0.002, peak: 0.55 }),
   flip: () => flips(1),
+  flipPair: () => flips(2),
   flips: () => flips(3),
   /** A light brush across the grain as the piece starts moving. */
   slide() {
@@ -201,11 +202,13 @@ export const SOUNDS = {
     knock(out, { bright: 1500, decay: 0.022, gain: 1, seed: 50, thump: 0.4 });
     return normalise(out, 0.3);
   },
-  /** The other player moved (online): two gentle bells. */
+  /** A hollow wooden note for the other player's move. */
   turn() {
-    const out = samples(0.6);
-    bell(out, 0, 784, 0.11);
-    bell(out, 0.12, 1047, 0.14, 0.86);
+    const out = samples(0.39);
+    knock(out, { bright: 1780, decay: 0.016, gain: 0.21, seed: 407, thump: 0.15 });
+    tone(out, { freq: 587.33, decay: 0.084, gain: 1, attack: 0.004 });
+    tone(out, { freq: 587.33 * 2.01, decay: 0.03, gain: 0.19, attack: 0.002 });
+    tone(out, { freq: 587.33 * 3.93, decay: 0.017, gain: 0.1, attack: 0.002 });
     return normalise(out, 0.27);
   },
   /** One point of territory counted. */

@@ -57,7 +57,7 @@ describe('StatsPage', () => {
     expect(screen.getByTestId('stats-face-to-face')).toHaveTextContent('1 face to face');
     expect(screen.getByTestId('stats-bot')).toHaveTextContent('Won 2 · Lost 0 · Drawn 0 · Left 0');
     expect(screen.getByTestId('stats-game-row-o1')).toHaveTextContent(/Online with Aino41 moves · 30 min · /);
-    expect(screen.getByTestId('stats-game-row-f1')).toHaveTextContent(/–Face to face/);
+    expect(screen.getByTestId('stats-game-row-f1')).toHaveTextContent(/^Face to face30 moves/);
   });
 
   it('totals the games against the player’s own bot apart, and says how well it knows them when asked', async () => {

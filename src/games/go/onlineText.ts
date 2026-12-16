@@ -4,7 +4,7 @@ import type { ActProblem, MatchView } from './online/match';
 import type { RefusedReason } from './online/log';
 import type { Color, IllegalReason } from '../../go/rules';
 import { illegalText, scoringText } from './copy';
-import { passTooText } from './gameText';
+import { passTooText, placementHint } from './gameText';
 import { familyProblemText } from '../../ui/familyText';
 import { phrase, t } from '../../ui/i18n';
 
@@ -47,7 +47,7 @@ export function actProblemText(p: ActProblem): string {
 const otherColor = (c: Color): Color => (c === 'black' ? 'white' : 'black');
 
 /** The status line over an online game, from this phone's seat. */
-export function onlineStatus(view: MatchView, s: { error: string; preview: boolean; nameOf: (c: Color) => string }): string {
+export function onlineStatus(view: MatchView, s: { error: string; preview: number | null; nameOf: (c: Color) => string }): string {
   if (view.kind === 'loading') return s.error || t('Loading game…');
   if (view.kind === 'unsupported') return t('This game was started with a newer version of the app. Update the app to play it.');
   if (view.kind === 'stopped') {
@@ -70,7 +70,7 @@ export function onlineStatus(view: MatchView, s: { error: string; preview: boole
     case 'theirs':
       return t('Waiting for the other player');
     case 'yours': {
-      if (s.preview) return t('Tap again to place the stone');
+      if (s.preview !== null) return placementHint(state.game.size, s.preview);
       const last = state.game.moves[state.game.moves.length - 1];
       if (last?.kind === 'pass') return passTooText({ name: s.nameOf(other) });
       return t('Your turn to play');

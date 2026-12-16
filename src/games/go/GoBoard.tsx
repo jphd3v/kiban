@@ -79,7 +79,7 @@ interface Props {
   redone?: boolean;
   /** The language the point labels are read in: the board is memoised, so a change must redraw it. */
   language: Language;
-  onTap: (point: number) => void;
+  onTap: (point: number, aimed?: boolean) => void;
 }
 
 function describe(game: GameState, p: number, ghost?: string, area?: Region['owner']): string {
@@ -137,8 +137,9 @@ export const GoBoard = memo(function GoBoard({
     cell,
     aimColor,
     aimAtOnce,
+    preview,
     showLiberties,
-    onTap,
+    onTap: (p) => onTap(p, true),
   });
   const { live, slide, arriving } = useStoneMotion({ game, still: reduceMotion, redone, captureTarget, boardPage, at, cell });
 
@@ -382,8 +383,11 @@ export const GoBoard = memo(function GoBoard({
   if (lined !== null) {
     const ax = at(lined % n);
     const ay = at(Math.floor(lined / n));
-    const guide = { stroke: colors.accent, strokeWidth: 1.5, strokeOpacity: 0.7 };
+    const edge = { stroke: colors.grid, strokeWidth: 3, strokeOpacity: 0.72 };
+    const guide = { stroke: '#FFD77A', strokeWidth: 1.5 };
     marks.unshift(
+      <Line key="aim-edge-h" x1={origin} x2={origin + span} y1={ay} y2={ay} {...edge} />,
+      <Line key="aim-edge-v" y1={origin} y2={origin + span} x1={ax} x2={ax} {...edge} />,
       <Line key="aim-h" x1={origin} x2={origin + span} y1={ay} y2={ay} {...guide} />,
       <Line key="aim-v" y1={origin} y2={origin + span} x1={ax} x2={ax} {...guide} />,
     );

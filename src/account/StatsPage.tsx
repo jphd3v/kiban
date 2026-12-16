@@ -150,11 +150,13 @@ function AllGames(p: { games: readonly StatsGame[]; loads: Record<string, StatsL
     }),
     { won: 0, lost: 0, drawn: 0, left: 0 },
   );
+  const shared = each.reduce((n, { s }) => n + s.faceToFace, 0);
   return (
     <>
       <View style={styles.card} testID="stats-all">
-        <Text style={styles.big}>{gamesText(played(all) + each.reduce((n, { s }) => n + s.faceToFace, 0))}</Text>
-        <Text style={styles.hint}>{tallyText(all)}</Text>
+        <Text style={styles.big}>{gamesText(played(all) + shared)}</Text>
+        {shared > 0 && <Text style={styles.hint}>{t('{n} face to face', { n: shared })}</Text>}
+        {(!shared || played(all) > 0) && <Text style={styles.hint}>{tallyText(all)}</Text>}
       </View>
       <Text style={styles.label}>{t('By game')}</Text>
       <View style={styles.list}>
@@ -168,7 +170,13 @@ function AllGames(p: { games: readonly StatsGame[]; loads: Record<string, StatsL
           >
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>{g.name}</Text>
-              <Text style={styles.hint}>{played(s.all) + s.faceToFace === 0 ? t('No finished games yet') : tallyText(s.all)}</Text>
+              <Text style={styles.hint}>
+                {played(s.all) > 0
+                  ? tallyText(s.all)
+                  : s.faceToFace
+                    ? t('{n} face to face', { n: s.faceToFace })
+                    : t('No finished games yet')}
+              </Text>
             </View>
           </Pressable>
         ))}
@@ -198,7 +206,7 @@ function GameStats(p: {
   return (
     <>
       {p.game.header}
-      <Counts summary={s} />
+      {(played(s.all) > 0 || !s.faceToFace) && <Counts summary={s} />}
       {p.load.onlineMissing && (
         <Text style={styles.hint}>{t('Online games could not be loaded just now. These are the games on this device.')}</Text>
       )}
@@ -338,22 +346,28 @@ function GameRow(p: { game: GameStat; line: boolean; nameOf: (member: string) =>
       testID={`stats-game-row-${g.id}`}
       accessible
       accessibilityRole={p.onOpen ? 'button' : undefined}
-      accessibilityLabel={`${outcomeText(g)}. ${title}. ${details.join(', ')}`}
+      accessibilityLabel={[p.onOpen ? t('Replay') : null, g.outcome ? outcomeText(g) : null, title, details.join(', ')]
+        .filter(Boolean)
+        .join('. ')}
       disabled={!p.onOpen}
       onPress={() => p.onOpen?.(g)}
     >
-      <Text style={[styles.pill, g.outcome === 'won' && styles.pillWon, g.outcome === 'lost' && styles.pillLost]}>{outcomeText(g)}</Text>
+      {g.outcome && (
+        <Text style={[styles.pill, g.outcome === 'won' && styles.pillWon, g.outcome === 'lost' && styles.pillLost]}>{outcomeText(g)}</Text>
+      )}
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {title}
         </Text>
         <Text style={styles.hint}>{details.join(' · ')}</Text>
+        {p.onOpen && <Text style={styles.replay}>{t('Replay')}</Text>}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  replay: { fontFamily: fonts.semibold, color: colors.accent, fontSize: 14 },
   page: { gap: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, padding: 4 },

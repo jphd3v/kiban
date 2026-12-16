@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ReversiScreen, reversi as reversiParts } from '../games/reversi/game';
+import { ReversiScreen, reversiGame, reversi as reversiParts } from '../games/reversi/game';
 import { GAMES } from '../games/reversi/rules/__tests__/games/games';
 import { fromTranscript, newGame, play, squareFromName, type GameState } from '../games/reversi/rules/rules';
 import type { GameScreenProps } from '../games/types';
@@ -54,6 +54,23 @@ beforeEach(() => {
 });
 
 describe('Reversi', () => {
+  it.each([
+    [3, 'flip'],
+    [5, 'flipPair'],
+    [24, 'flips'],
+  ] as const)('sounds one click per wave, even when several discs flip together after move %i', (n, name) => {
+    const { state: before } = upTo('Kraczyk', n);
+    const { state: after } = upTo('Kraczyk', n + 1);
+    expect(reversiGame.sounds(before, after, false)).toEqual([
+      { name: 'disc', delay: 78 },
+      { name, delay: 210 },
+    ]);
+    expect(reversiGame.sounds(before, after, true)).toEqual([
+      { name: 'disc', delay: 0 },
+      { name, delay: 85 },
+    ]);
+  });
+
   it('plays a disc with one tap on a dotted square, face to face, and turns the discs it closes in', async () => {
     await render(<Reversi {...props()} />);
     await tap('reversi-play-human');
@@ -106,7 +123,7 @@ describe('Reversi', () => {
       await resume();
       await square(next);
       await act(async () => jest.advanceTimersByTime(800));
-      expect(cue.mock.calls).toEqual([['disc'], [expect.stringMatching(/^flips?$/)], ['end']]);
+      expect(cue.mock.calls).toEqual([['disc'], [expect.stringMatching(/^flip(s|Pair)?$/)], ['end']]);
     } finally {
       cue.mockRestore();
       jest.useRealTimers();
@@ -164,7 +181,7 @@ describe('Reversi', () => {
     const first = await render(<Reversi {...props()} />);
     await tap('reversi-play-human');
     await square('f5');
-    expect(reversiParts.summary()).toEqual({ inProgress: true });
+    expect(reversiParts.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Reversi {...props()} />);
     expect(label('f5')).toBe('f5, black disc, last move');

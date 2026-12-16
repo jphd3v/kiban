@@ -80,6 +80,7 @@ describe('Mill', () => {
     await tap('mill-play-human');
     for (const n of ['a7', 'b6', 'd7', 'd6', 'g7']) await point(n);
     expect(status()).toBe('A mill! Take one of the other player’s pieces.');
+    expect(label('a7')).toBe('a7, white piece, in a mill');
     expect(label('b6')).toBe('b6, black piece, can be taken');
     await point('a1');
     expect(label('a1')).toBe('a1, empty');
@@ -159,7 +160,7 @@ describe('Mill', () => {
     const first = await render(<Mill {...props()} />);
     await tap('mill-play-human');
     await point('a7');
-    expect(millParts.summary()).toEqual({ inProgress: true });
+    expect(millParts.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Mill {...props({ launch: { to: 'resume', game: 'mill' } })} />);
     expect(label('a7')).toBe('a7, white piece');

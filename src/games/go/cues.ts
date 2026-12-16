@@ -77,5 +77,5 @@ export function cueFor(before: GameState, after: GameState, ctx: CueContext): Cu
 /** The tune for a finished game: a celebration for the winner (or when both players share the phone). */
 export function resultCue(after: GameState, viewer: Color | null): Cue {
   const celebrate = viewer === null || after.result?.winner === viewer;
-  return { ...none(), sounds: [{ name: celebrate ? 'win' : 'end', delay: 0 }], haptic: 'success' };
+  return { ...none(), sounds: [{ name: celebrate ? 'win' : 'end', delay: 0 }], haptic: celebrate ? 'success' : null };
 }

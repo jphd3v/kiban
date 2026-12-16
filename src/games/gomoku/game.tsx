@@ -1,6 +1,7 @@
 /** Gomoku as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { language, t } from '../../ui/i18n';
+import { CONTACT_MS } from '../../ui/SetDown';
 import { cue } from '../../ui/sound';
 import { SeatedScreen } from '../seated/SeatedScreen';
 import { seatedParts } from '../seated/parts';
@@ -24,7 +25,7 @@ export const gomokuGame: SeatedGame<Color, number, GameState, GameRow> = {
   rules: { version: RULES_VERSION, newGame, play, replay, resign, toText },
   bot: botMove,
   learn: { newGame, play, toPlay: (game) => game.toPlay, turns: turnsOf, style: styleOf, value: valueOf, turnOf: turnOfMove },
-  sounds: () => [cue('stone')],
+  sounds: (_, __, still) => [cue('stone', still ? 0 : CONTACT_MS)],
   words: {
     notation: (m) => (m.kind === 'play' ? pointName(m.point) : null),
     title: () => t('Gomoku'),
@@ -53,6 +54,7 @@ export const gomokuGame: SeatedGame<Color, number, GameState, GameRow> = {
         <Board
           game={game}
           width={width}
+          looking={looking}
           aimColor={canAct ? game.toPlay : null}
           language={language()}
           onTap={(point) => (looking ? onLatest() : canAct && commit(point))}

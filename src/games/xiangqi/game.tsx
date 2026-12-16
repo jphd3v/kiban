@@ -1,3 +1,4 @@
+import { haptic } from '../../ui/haptics';
 /** Xiangqi as a seated game: its rules, wording and board for the shared screen. */
 import { ownFitOf } from '../seated/ownFit';
 import { useState } from 'react';
@@ -108,7 +109,10 @@ export const xiangqiGame: SeatedGame<Color, Turn, GameState, GameRow> = {
     const onTap = (p: number) => {
       if (looking) return onLatest();
       if (!game || !canAct) return;
-      if (colorOf(game.board[p]) === game.toPlay) return setPick(p === pick ? null : p);
+      if (colorOf(game.board[p]) === game.toPlay) {
+        void haptic('tick');
+        return setPick(p === pick ? null : p);
+      }
       if (pick !== null && targets(game, pick).includes(p)) {
         commit({ from: pick, to: p });
         return;

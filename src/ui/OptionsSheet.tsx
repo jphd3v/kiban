@@ -19,6 +19,7 @@ interface Props extends SettingsProps {
   onClose: () => void;
   /** The game on screen in a few words, as the main menu's Continue shows it. */
   summary?: string;
+  finished?: boolean;
   /** New game: the main menu's setup for this kind of game, starting from its settings (Play online for an online game). */
   onSetup?: () => void;
   onOnline?: () => void;
@@ -55,7 +56,7 @@ export function OptionsMenu(p: Omit<Props, 'visible'> & { visible?: boolean; ove
         <MenuRow
           primary
           icon="play"
-          title={t('Keep playing')}
+          title={p.finished ? t('View final board') : t('Keep playing')}
           detail={p.summary}
           chevron={false}
           testID="options-resume"

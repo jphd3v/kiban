@@ -27,6 +27,7 @@ export function GameChoices<S extends string>(p: {
   replacing: boolean;
   /** Back to the game under the choices; absent when there is none to go back to. */
   onKeepPlaying?: () => void;
+  onAgain?: () => void;
   /** Present when the game can learn to play like the player: the choice of that bot against the bot. */
   own?: {
     on: boolean;
@@ -114,11 +115,14 @@ export function GameChoices<S extends string>(p: {
 
   return (
     <View style={styles.rows}>
+      {p.onAgain && (
+        <MenuRow primary icon="refresh" title={t('Play again')} chevron={false} testID={`${p.game}-again`} onPress={p.onAgain} />
+      )}
       {p.onKeepPlaying && (
         <MenuRow icon="play" title={t('Keep playing')} chevron={false} testID={`${p.game}-resume`} onPress={p.onKeepPlaying} />
       )}
       <MenuRow
-        primary
+        primary={!p.onAgain}
         icon="hardware-chip-outline"
         title={t('Play the bot')}
         detail={label(you)}

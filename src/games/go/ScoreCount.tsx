@@ -47,12 +47,14 @@ export interface Stepper {
 export function useScoreCount({
   game,
   animate,
+  visible = true,
   preview,
   onEnd,
   gameKey = '',
 }: {
   game: GameState;
   animate: boolean;
+  visible?: boolean;
   preview: boolean;
   onEnd: () => void;
   gameKey?: string;
@@ -94,12 +96,12 @@ export function useScoreCount({
   const deadPhase = atDead ? (lift?.phase ?? 'ringed') : null;
   const queued = !!lift?.queued;
   useEffect(() => {
-    if (!playing || done || atDead) return;
+    if (!visible || !playing || done || atDead) return;
     const timer = setTimeout(() => move((i) => i + 1), shown === 0 ? COUNT_LEAD_MS : COUNT_STEP_MS);
     return () => clearTimeout(timer);
-  }, [playing, shown, done, atDead, move]);
+  }, [visible, playing, shown, done, atDead, move]);
   useEffect(() => {
-    if (!deadPhase) return;
+    if (!visible || !deadPhase) return;
     const flyOff = () => {
       play(deadCount >= 4 ? 'captureMany' : 'capture');
       setLift((l) => ({ phase: 'flying', queued: !!l?.queued }));
@@ -115,7 +117,7 @@ export function useScoreCount({
     if (after === null || !then) return;
     const timer = setTimeout(then, after);
     return () => clearTimeout(timer);
-  }, [deadPhase, queued, playing, deadCount, move]);
+  }, [visible, deadPhase, queued, playing, deadCount, move]);
   /** ▶▶ at the dead stones' step sends them off at once, and moves on once they have landed. */
   const next = () => {
     if (!deadPhase || deadPhase === 'landed') return move((i) => i + 1, false);
@@ -131,10 +133,10 @@ export function useScoreCount({
   useEffect(() => {
     const before = last.current;
     last.current = shown;
-    if (!running || shown <= before) return;
+    if (!visible || !running || shown <= before) return;
     if (shown <= lastStep) play('tick');
     else end.current();
-  }, [running, shown, lastStep]);
+  }, [visible, running, shown, lastStep]);
 
   const steps = useMemo(() => [...onBoard.slice(0, shown), ...(komi && shown >= komiStep ? [komi] : [])], [onBoard, komi, shown, komiStep]);
   const totals = { black: 0, white: 0 };

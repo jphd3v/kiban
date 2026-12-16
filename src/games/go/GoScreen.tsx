@@ -124,7 +124,7 @@ export function GoScreen({
     startChoices: prefs.startFor,
   });
   const ranks = showRanks;
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
   const online = useOnlineMatch(connection, onlineId, me?.id ?? null, {
@@ -279,6 +279,7 @@ export function GoScreen({
   const count = useScoreCount({
     game,
     animate: countAnimated,
+    visible,
     preview: !countSteps,
     onEnd: () => {
       const end = resultCue(game, viewer);
@@ -658,6 +659,7 @@ export function GoScreen({
   ) : panel === 'menu' ? (
     <OptionsMenu
       over
+      finished={game.phase === 'over'}
       onClose={() => setPanel(null)}
       summary={gameSummary(shown.game.size, onlineId ? null : settings.opponent, shown.game.moves.length, reviewId ? undefined : against)}
       onSetup={(onlineId && !reviewId) || shown.newGame ? () => setPanel('home') : undefined}
@@ -695,7 +697,7 @@ export function GoScreen({
           <View style={styles.menuRow}>
             <TextLink label={t('Games')} icon="arrow-back" testID="hub-games" onPress={onGames} />
           </View>
-          {settingUp && <Text style={styles.title}>{t('Go')}</Text>}
+          {settingUp && !(height < 800 && fontScale > 1.3) && <Text style={styles.title}>{t('Go')}</Text>}
           <View style={styles.boardArea} testID="board-area" onLayout={(e) => setBoardArea(e.nativeEvent.layout.height)}>
             <View
               style={[styles.dimBoard, !settingUp && styles.withMenu]}

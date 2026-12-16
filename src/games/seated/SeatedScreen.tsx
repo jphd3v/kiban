@@ -20,6 +20,7 @@ import { familyProblemText } from '../../ui/familyText';
 import { GameBoardLayout } from '../../ui/GameBoardLayout';
 import { GameChoices } from '../../ui/GameChoices';
 import { t } from '../../ui/i18n';
+import { haptic } from '../../ui/haptics';
 import { GuideSheet, OptionsMenu, Section, SoundRows } from '../../ui/OptionsSheet';
 import { randomId } from '../../ui/prefs';
 import { colors } from '../../ui/theme';
@@ -93,7 +94,8 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Reserve the header, controls and a player card and legible result at each end, even before anyone wins.
-  const endHeight = Math.max(52, 12 + 36 * fontScale) + 36 * fontScale;
+  const compact = height < 800 && fontScale > 1.3;
+  const endHeight = compact ? 72 + Math.max(48, 24 * fontScale) : Math.max(52, 12 + 36 * fontScale) + 36 * fontScale;
   const room = height - insets.top - insets.bottom - 48 - 68 - 2 * endHeight;
   const boardWidth = Math.max(0, def.boardWidth(width, height, room));
 
@@ -279,7 +281,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   const local = review ?? session;
   const facing = !onlineId && !review && session?.saved.opponent === 'human';
   const yourSide: C = onlineId ? (match?.seat ?? sides[0]) : local?.saved.opponent === 'bot' ? local.saved.you : sides[0];
-  const { playSounds, still, entry } = useSeatedSounds(
+  const { playSounds, still, entry, resultLight, tallyLight } = useSeatedSounds(
     def,
     onlineId ?? session?.saved.id,
     review ? undefined : latest,
@@ -305,6 +307,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
     if (!game) return false;
     const r = rules.play(game, turn);
     if (!r.ok) return false;
+    void haptic('light');
     entry.current = { started: partial };
     if (onlineId) {
       if (match && api) void send(r.state, (n) => api.play(match.row.id, n, turn)).catch(() => {});
@@ -403,6 +406,18 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   const onlineResign = match && match.seat && match.row.status === 'playing' ? match : null;
   const over = onlineId ? !!match?.row.result && !matchProblem : !!local?.game.result;
 
+  const winner = latest?.result?.winner;
+  const shortResult =
+    compact && over && latest?.result
+      ? winner == null
+        ? t('A draw')
+        : onlineId || local?.saved.opponent === 'human'
+          ? t('{name} wins', { name: words.player(winner) })
+          : winner === yourSide
+            ? t('You win!')
+            : t('Bot wins')
+      : null;
+
   const onlineChoice = api
     ? { yourMove: load?.yourMove ?? 0, invitations: load?.invitations ?? 0, onOpen: () => onOnline?.() }
     : hasBackend
@@ -423,6 +438,7 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
   const optionsMenu = (
     <OptionsMenu
       over
+      finished={over}
       onClose={() => setSheet(null)}
       onOnline={onlineChoice?.onOpen}
       summary={onlineId ? (match ? nameOf(match.row[other(match.seat ?? sides[0])]) : undefined) : session ? summary(session) : undefined}
@@ -455,6 +471,10 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
         <GameBoardLayout
           id={id}
           facing={!!facing}
+          compact={compact}
+          shortResult={shortResult}
+          resultLight={resultLight}
+          tallyLight={tallyLight}
           topTurn={!!facing && game?.toPlay !== yourSide}
           top={card(other(yourSide))}
           bottom={card(yourSide)}
@@ -503,7 +523,12 @@ export function SeatedScreen<C extends string, T, G extends SeatedState<C>, Row 
                     count: ownCount,
                   }
                 }
-                onKeepPlaying={choosing ? () => setChoosing(false) : undefined}
+                onKeepPlaying={choosing && !over ? () => setChoosing(false) : undefined}
+                onAgain={
+                  choosing && over && !onlineId && !review && session
+                    ? () => start(session.saved.opponent, session.saved.you, session.saved.level ?? def.levels?.start)
+                    : undefined
+                }
                 online={onlineChoice}
               />
             ) : undefined

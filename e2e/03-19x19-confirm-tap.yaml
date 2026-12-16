@@ -11,7 +11,7 @@ appId: ${APP_ID}
 - tapOn: { id: 'hub-start' }
 - assertVisible: '.*, to play'
 - tapOn: { id: 'pt-D4' }
-- assertVisible: 'Tap again to place the stone'
+- assertVisible: 'Tap again to place the stone · D4'
 - assertVisible: 'D4, empty'
 - tapOn: { id: 'pt-Q16' }
 - tapOn: { id: 'pt-Q16' }
@@ -28,7 +28,7 @@ appId: ${APP_ID}
     start: 176, 1566
     end: 384, 1358
     duration: 800
-- assertVisible: 'Tap again to place the stone'
+- assertVisible: 'Tap again to place the stone · G7'
 - assertVisible: 'C3, empty'
 - assertVisible: 'G7, empty'
 - tapOn: { id: 'pt-G7' }

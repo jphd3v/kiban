@@ -91,6 +91,7 @@ describe('Checkers', () => {
     expect(status()).toBe('You must jump: tap a piece with a ring.');
     expect(label(15)).toBe('15, black piece, must jump');
     await square(15);
+    expect(status()).toBe('Tap a dot to jump.');
     await square(22);
     expect(label(22)).toBe('22, black piece');
     expect(label(18)).toBe('18, empty');
@@ -105,6 +106,7 @@ describe('Checkers', () => {
     expect(label(2)).toBe('2, black piece, must jump');
     expect(label(14)).toBe('14, black piece, must jump');
     await square(14);
+    expect(status()).toBe('Tap a dot to jump.');
     expect(label(23)).toBe('23, empty, can move here');
     await square(23);
     expect(status()).toBe('Keep jumping: tap the next square.');
@@ -211,7 +213,7 @@ describe('Checkers', () => {
     await tap('checkers-play-human');
     await square(11);
     await square(15);
-    expect(checkersParts.summary()).toEqual({ inProgress: true });
+    expect(checkersParts.summary()).toEqual({ inProgress: true, opponent: 'human' });
     await first.unmount();
     await render(<Checkers {...props()} />);
     expect(label(15)).toBe('15, black piece');

@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { MoveTarget } from '../../ui/MoveTarget';
 import { Wood } from '../../ui/Wood';
-import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
 import { colors, fonts } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
@@ -146,7 +145,6 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const p = pointAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
         if (p === null) return;
-        void haptic('tick');
         onTap(p);
       }}
     >
@@ -156,6 +154,9 @@ export const Board = memo(function Board({
           <Line key={i} x1={at(c1)} y1={at(r1)} x2={at(c2)} y2={at(r2)} stroke={LINE} strokeWidth={1.5} />
         ))}
         {/* A piece covers nearly its whole point, so a marked piece gets a ring in the gap around it; an empty point is filled. */}
+        {marks.picked !== null && (
+          <Circle cx={at(placeOf(marks.picked).column)} cy={at(placeOf(marks.picked).row)} r={step * 0.47} fill="#FFF2CB" />
+        )}
         {[...lit].map((p) => {
           const { column, row } = placeOf(p);
           const picked = p === marks.picked;
@@ -175,10 +176,10 @@ export const Board = memo(function Board({
               key={`lit-${p}`}
               cx={at(column)}
               cy={at(row)}
-              r={step * 0.49}
+              r={step * (picked ? 0.48 : 0.49)}
               fill="none"
-              stroke={picked ? colors.pickedDark : colors.lastDark}
-              strokeWidth={step * 0.09}
+              stroke={picked ? '#16452E' : colors.lastDark}
+              strokeWidth={step * (picked ? 0.064 : 0.09)}
             />
           );
         })}

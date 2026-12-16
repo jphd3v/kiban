@@ -40,6 +40,8 @@ export const PieceView = memo(function PieceView({
       <Circle cx={50} cy={47} r={40} stroke="#FFF8D6" strokeOpacity={0.36} strokeWidth={2} fill="none" />
       <Circle cx={50} cy={49} r={31} stroke={wood.light} strokeWidth={4} fill="none" />
       <Circle cx={50} cy={46} r={31} stroke={mill ? '#73420F' : wood.groove} strokeWidth={mill ? 10 : 3} fill="none" />
+      {mill && <Circle cx={50} cy={47} r={44} fill="none" stroke="#79430D" strokeWidth={4} />}
+      {mill && <Circle cx={50} cy={47} r={41} fill="none" stroke="#FFE28B" strokeWidth={4} />}
       {mill && <Circle cx={50} cy={46} r={31} stroke="url(#brass)" strokeWidth={7} fill="none" />}
       {last && <Circle cx={50} cy={47} r={11} stroke={color === 'black' ? '#FFF1D4' : '#51351C'} strokeWidth={5} fill="none" />}
     </Svg>

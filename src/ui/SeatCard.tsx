@@ -1,10 +1,11 @@
 import { createContext, useContext, type ReactNode, type RefObject } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from './i18n';
 import { ThinkingDots } from './ThinkingDots';
 import { colors, fonts } from './theme';
 
 /** The last mover's count, shared with the board for the duration of a capture. */
+export const TallyLight = createContext<Animated.Value | undefined>(undefined);
 export const CaptureTally = createContext<RefObject<Text | null> | null>(null);
 
 /**
@@ -39,6 +40,7 @@ export function SeatCard({
 }) {
   const target = useContext(CaptureTally);
   const count = tally ? target : null;
+  const light = useContext(TallyLight);
   return (
     <Pressable
       style={styles.card}
@@ -72,9 +74,22 @@ export function SeatCard({
           {thinking && <ThinkingDots />}
         </View>
         {detail !== undefined && (
-          <Text ref={count} testID={count ? 'capture-tally' : undefined} style={styles.detail} numberOfLines={1}>
+          <Animated.Text
+            maxFontSizeMultiplier={1.4}
+            ref={count}
+            testID={count ? 'capture-tally' : undefined}
+            style={[
+              styles.detail,
+              target &&
+                light && {
+                  color: light.interpolate({ inputRange: [0, 1], outputRange: [colors.textMuted, colors.accent] }),
+                  transform: [{ scale: light.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }],
+                },
+            ]}
+            numberOfLines={1}
+          >
             {detail}
-          </Text>
+          </Animated.Text>
         )}
       </View>
     </Pressable>

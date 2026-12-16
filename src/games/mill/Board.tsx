@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { MoveTarget } from '../../ui/MoveTarget';
 import { Wood } from '../../ui/Wood';
-import { haptic } from '../../ui/haptics';
 import { t, type Language } from '../../ui/i18n';
 import { SetDown } from '../../ui/SetDown';
 import { colors } from '../../ui/theme';
@@ -111,7 +110,6 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const p = pointAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
         if (p === null) return;
-        void haptic('tick');
         onTap(p);
       }}
     >
@@ -150,6 +148,7 @@ export const Board = memo(function Board({
         const name = pointName(p);
         const notes = [
           color === 'black' ? t('black piece') : color === 'white' ? t('white piece') : t('empty'),
+          mill.has(p) ? t('in a mill') : null,
           removable.has(p) ? t('can be taken') : null,
           p === marks.removed?.point ? t('piece taken here') : null,
           targets.has(p) ? t('can move here') : null,

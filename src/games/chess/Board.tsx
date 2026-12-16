@@ -1,8 +1,7 @@
 import { memo, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { CheckeredBoard } from '../../ui/CheckeredBoard';
 import { MoveTarget } from '../../ui/MoveTarget';
-import { haptic } from '../../ui/haptics';
 import { phrase, t, type Language } from '../../ui/i18n';
 import { colors, fonts } from '../../ui/theme';
 import { useMoveMotion } from '../../ui/useMoveMotion';
@@ -108,6 +107,7 @@ export const Board = memo(function Board({
     size: step,
     draw,
   });
+  const landing = motion.progress?.interpolate({ inputRange: [0.86, 1], outputRange: [0, 1], extrapolate: 'clamp' });
 
   return (
     <View
@@ -120,11 +120,14 @@ export const Board = memo(function Board({
       onResponderRelease={(e) => {
         const s = squareAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
         if (s === null) return;
-        void haptic('tick');
         onTap(s);
       }}
     >
-      <CheckeredBoard width={width} last={marks.last.map(placeOf)} picked={marks.picked === null ? null : placeOf(marks.picked)} />
+      <CheckeredBoard
+        width={width}
+        last={(landing ? marks.last.slice(0, 1) : marks.last).map(placeOf)}
+        picked={marks.picked === null ? null : placeOf(marks.picked)}
+      />
       {board.map((piece, s) => {
         const { column, row } = placeOf(s);
         const name = squareName(s);
@@ -147,11 +150,32 @@ export const Board = memo(function Board({
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && enabled && onTap(s)}
             style={[styles.square, { left: column * step, top: row * step, width: step, height: step }]}
           >
-            {s === marks.check && <View style={[styles.check, { width: step * 0.94, height: step * 0.94, borderRadius: step * 0.47 }]} />}
+            {landing && marks.last[1] === s && marks.picked !== s && (
+              <Animated.View
+                testID="chess-landing"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { opacity: landing, backgroundColor: (column + row) % 2 ? colors.lastDark : colors.lastLight },
+                ]}
+              />
+            )}
+            {s === marks.check && (
+              <Animated.View
+                style={[styles.check, { opacity: landing ?? 1, width: step * 0.94, height: step * 0.94, borderRadius: step * 0.47 }]}
+              />
+            )}
             {piece !== EMPTY && <View style={[styles.piece, motion.hidden.includes(s) && styles.hidden]}>{draw(piece)}</View>}
             {targets.has(s) && <MoveTarget step={step} capture={piece !== EMPTY} />}
-            {column === 0 && <Text style={[styles.rank, coord]}>{name[1]}</Text>}
-            {row === 7 && <Text style={[styles.file, coord]}>{name[0]}</Text>}
+            {column === 0 && (
+              <Text allowFontScaling={false} style={[styles.rank, coord]}>
+                {name[1]}
+              </Text>
+            )}
+            {row === 7 && (
+              <Text allowFontScaling={false} style={[styles.file, coord]}>
+                {name[0]}
+              </Text>
+            )}
           </View>
         );
       })}

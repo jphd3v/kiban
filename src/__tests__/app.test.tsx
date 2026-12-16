@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { impactAsync } from 'expo-haptics';
-import { AccessibilityInfo, BackHandler, Dimensions, StyleSheet, Text } from 'react-native';
+import { impactAsync, selectionAsync } from 'expo-haptics';
+import { AccessibilityInfo, AppState, BackHandler, Dimensions, StyleSheet, Text } from 'react-native';
 import App from '../../App';
 import { setVibrationOn } from '../ui/haptics';
 import { language, phoneLanguage, setLanguage } from '../ui/i18n';
@@ -139,6 +139,33 @@ beforeEach(() => {
 });
 
 describe('main menu', () => {
+  it('keeps sound and vibration in sync across Games, Go and Reversi', async () => {
+    await open();
+    await tap('hub-options');
+    await tap('sound');
+    await tap('sheet-close');
+    await tap('hub-games');
+    await tap('games-settings');
+    const checked = (id: string) => screen.getByTestId(id).props.accessibilityState.checked;
+    expect(checked('sound')).toBe(false);
+    expect(checked('vibration')).toBe(true);
+    await tap('vibration');
+    await tap('sheet-close');
+    await tap('games-reversi');
+    await tap('reversi-settings');
+    expect(checked('sound')).toBe(false);
+    expect(checked('vibration')).toBe(false);
+    await tap('sound');
+    await tap('vibration');
+    await tap('sheet-close');
+    await tap('reversi-games');
+    await tap('games-settings');
+    expect(checked('sound')).toBe(true);
+    expect(checked('vibration')).toBe(true);
+    expect(localStorage.getItem('go.sound')).toBe('on');
+    expect(localStorage.getItem('go.vibration')).toBe('on');
+  });
+
   it('opens all stats directly from Games and returns without going through the profile', async () => {
     await open();
     await tap('hub-games');
@@ -612,11 +639,14 @@ describe('main menu', () => {
       return { nativeEvent: { pageX: left + width / 2, pageY: top + width / 2 } };
     };
     const board = () => screen.getByTestId('board');
+    const ticks = jest.mocked(selectionAsync);
+    ticks.mockClear();
     await fireEvent(board(), 'responderGrant', at('C3'));
     await fireEvent(board(), 'responderMove', at('E5'));
     await fireEvent(board(), 'responderMove', at('G7'));
     await fireEvent(board(), 'responderRelease', at('G7'));
-    expect(screen.getAllByText('Tap again to place the stone').length).toBeGreaterThan(0);
+    expect(ticks).toHaveBeenCalledTimes(3);
+    expect(screen.getAllByText('Tap again to place the stone · G7').length).toBeGreaterThan(0);
     expect(label('G7')).toBe('G7, empty');
     await act(() => new Promise((r) => setTimeout(r, 300)));
     await fireEvent(board(), 'responderGrant', at('G7'));
@@ -1193,6 +1223,45 @@ describe('teaching and the board', () => {
     expect(await screen.findByTestId('result-card')).toBeTruthy();
   });
 
+  it('pauses the count while the app is hidden and sounds the result once on return', async () => {
+    const events = jest.mocked(AppState.addEventListener);
+    const first = events.mock.calls.length;
+    await open();
+    await start('human');
+    await point('E5');
+    await passAnyway('pass-top');
+    await passAnyway('pass');
+    await tap('accept');
+    const cue = jest.spyOn(sound, 'play');
+    jest.useFakeTimers({ now: Date.now() + 1000 });
+    try {
+      await tap('count-play');
+      expect(screen.getByTestId('count-play').props.accessibilityLabel).toBe('Pause');
+      const visibility = (state: 'background' | 'active') =>
+        act(async () => {
+          for (const [name, listener] of events.mock.calls.slice(first)) if (name === 'change') listener(state);
+        });
+      const advance = async () => {
+        for (let i = 0; i < 6; i++)
+          await act(async () => {
+            jest.advanceTimersByTime(2900);
+          });
+      };
+      await visibility('background');
+      cue.mockClear();
+      await advance();
+      expect(cue).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('result-card')).toBeNull();
+      await visibility('active');
+      await advance();
+      expect(cue.mock.calls).toEqual([['tick'], ['tick'], ['tick'], ['tick'], ['win']]);
+      expect(screen.getByTestId('result-card')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+      cue.mockRestore();
+    }
+  });
+
   it('points between both players’ stones count half for each, as the Chinese rules have it', async () => {
     await open();
     await start('human');
@@ -1745,6 +1814,17 @@ describe('options and profile', () => {
     await tap('new-game');
     await tap('go-stats');
     expect(within(screen.getByTestId('hub-history')).getByText(/^9×9 · .* · Moves taken back$/)).toBeTruthy();
+  });
+
+  it('offers the final Go board from the menu after resignation', async () => {
+    await open();
+    await start('bot');
+    await tap('options');
+    await tap('resign');
+    await tap('resign-yes');
+    await screen.findByTestId('result-card');
+    await tap('options');
+    expect(screen.getByTestId('options-resume').props.accessibilityLabel).toMatch(/^View final board/);
   });
 
   it('a finished game keeps the time of each move, and the bot, app and phone it was played on', async () => {

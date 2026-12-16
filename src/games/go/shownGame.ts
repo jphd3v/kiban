@@ -258,7 +258,7 @@ function onlineGame(d: {
     status: (preview, quiet) =>
       looking
         ? t('Looking back: move {n} of {total}', { n: look.n, total: look.total })
-        : onlineStatus(view, { error: quiet && refused ? '' : online.error, preview: preview !== null, nameOf }),
+        : onlineStatus(view, { error: quiet && refused ? '' : online.error, preview, nameOf }),
     warning: !looking && ((!!online.error && !refused) || view.kind === 'stopped'),
     // While the other player's last move is about to play again, the screen is as it was before it came.
     plainTurn: (preview) =>
