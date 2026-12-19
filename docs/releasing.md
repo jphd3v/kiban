@@ -199,17 +199,18 @@ The reports login is in `~/.config/kiban/reports.env`: `GO_REPORTS_DATABASE_URL`
 
 ## Publishing the source
 
-This repository is private. It holds the Actions and the issues filed from player reports. The source goes to a separate public repository, the `public` remote, from the local `public` branch. That branch has a history of its own, one commit per publish, authored by your public identity.
+This repository is private. It holds the Actions and the issues filed from player reports. The source goes to a separate public repository, the `public` remote, from the local `public` branch. That branch has a history of its own, authored by your public identity: one commit per publish, or with `--each-commit` one per private commit since the last publish, each with its own message and dates.
 
 ```sh
 git config kiban.publicAuthor "Name <id+username@users.noreply.github.com>"   # once, your public name and GitHub no-reply address
 git config kiban.privateTerms "Full Name, employer.example"           # once: text that must never be published
 npm run publish:public -- --dry-run   # what would be published, and the checks
 npm run publish:public                # commits main's source onto public
+npm run publish:public -- --each-commit   # or replays each commit since the last publish (add --dry-run to list them)
 git push public public:main           # you push; `public` is the public remote
 ```
 
-`scripts/publish-public.mjs` leaves out `.github/`, `.claude/`, the release tooling only the private repository runs (`fastlane/`, `Gemfile`, `Gemfile.lock`) and `.husky/pre-push`, which names the private remotes. Releases and Actions secrets aren't part of git, so they never reach the public repository. It refuses to publish when the source holds an environment file, a key or token, a hosted Supabase address, the private repository's name, any of the terms in `kiban.privateTerms`, or an e-mail address other than placeholders and GitHub's no-reply ones. The terms live in your local git settings, so they aren't in the source either. Agents may only run the dry run. Publish the commit a family release was built from, so the source of every APK given out is public, as the AGPL requires.
+`scripts/publish-public.mjs` leaves out `.github/`, `.claude/`, the release tooling only the private repository runs (`fastlane/`, `Gemfile`, `Gemfile.lock`) and `.husky/pre-push`, which names the private remotes. Releases and Actions secrets aren't part of git, so they never reach the public repository. It refuses to publish when the source holds an environment file, a key or token, a hosted Supabase address, the private repository's name, any of the terms in `kiban.privateTerms`, or an e-mail address other than placeholders and GitHub's no-reply ones. With `--each-commit` it checks every commit's source and message, so something added and removed since the last publish is refused too. The terms live in your local git settings, so they aren't in the source either. Agents may only run the dry run. Publish the commit a family release was built from, so the source of every APK given out is public, as the AGPL requires.
 
 ### Reserved animals
 

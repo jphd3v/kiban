@@ -87,6 +87,54 @@ describe('publishing the source', () => {
     assert.equal(git('branch', '--list', 'public'), '');
   });
 
+  it('with --each-commit, adds one public commit per private commit since the last publish', () => {
+    const { dir, git } = repo({ 'src/a.ts': 'export const a = 1;\n' });
+    assert.equal(publish(dir).status, 0);
+    writeFileSync(join(dir, 'src/a.ts'), 'export const a = 2;\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Change a\n\nWhy it changed.', '--date', '2026-12-01T10:00:00+02:00');
+    mkdirSync(join(dir, '.github'));
+    writeFileSync(join(dir, '.github/x.yml'), 'on: push\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Private automation only');
+    writeFileSync(join(dir, 'src/b.ts'), 'export const b = 1;\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Add b');
+    const sources = git('rev-list', '--reverse', 'HEAD~3..HEAD').split('\n');
+
+    const dry = publish(dir, '--dry-run', '--each-commit');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Change a/);
+    assert.equal(git('rev-list', '--count', 'public'), '1');
+
+    assert.equal(publish(dir, '--each-commit').status, 0);
+    assert.equal(git('log', '--format=%s', 'public~2..public'), 'Add b\nChange a');
+    assert.equal(git('log', '-1', '--format=%B', 'public~1'), `Change a\n\nWhy it changed.\n\nSource of ${sources[0].slice(0, 12)}.`);
+    assert.equal(git('log', '-1', '--format=%aI', 'public~1'), '2026-12-01T10:00:00+02:00');
+    assert.equal(git('log', '--format=%an <%ae>|%cn <%ce>', 'public~2..public').split('\n')[0], `${AUTHOR}|${AUTHOR}`);
+    assert.deepEqual(git('ls-tree', '-r', '--name-only', 'public').split('\n'), ['package.json', 'src/a.ts', 'src/b.ts']);
+    assert.match(publish(dir, '--each-commit').stdout, /Nothing new/);
+  });
+
+  it('with --each-commit, refuses a secret in a commit since the last publish, even one removed later, and a private message', () => {
+    for (const [file, text, message] of [
+      ['src/k.ts', `const key = "${'sb_secret'}_abcdefghijklmnop";\n`, 'Add key'],
+      ['src/c.ts', 'export {};\n', 'Thanks to Jane Q Owner'],
+    ]) {
+      const { dir, git } = repo({ 'src/a.ts': 'export {};\n' });
+      assert.equal(publish(dir).status, 0);
+      writeFileSync(join(dir, file), text);
+      git('add', '-A');
+      git('commit', '-q', '-m', message);
+      git('rm', '-q', file);
+      git('commit', '-q', '-m', 'Remove it');
+      const r = publish(dir, '--each-commit');
+      assert.equal(r.status, 1, message);
+      assert.match(r.stderr, /Not published/);
+      assert.equal(git('rev-list', '--count', 'public'), '1');
+    }
+  });
+
   it('a dry run changes nothing', () => {
     const { dir, git } = repo({ 'src/a.ts': 'export {};\n' });
     assert.equal(publish(dir, '--dry-run').status, 0);

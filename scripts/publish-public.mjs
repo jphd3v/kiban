@@ -6,12 +6,14 @@
  *
  *   npm run publish:public -- --dry-run     list what would be published and check it, change nothing
  *   npm run publish:public                  commit it onto `public` (pushing stays a separate step)
+ *   npm run publish:public -- --each-commit instead, one public commit per private commit since the last publish,
+ *                                           with its message and dates; combines with --dry-run
  *
  * Agents may run the dry run; publishing is the owner's step, after reading it.
  * Names and addresses that must never be published, such as the owner's full name or employer, come
  * from `git config kiban.privateTerms` (comma-separated), so they stay out of the source too.
  * The public identity comes from `git config kiban.publicAuthor` ("Name <id+username@users.noreply.github.com>").
- * The commit is built with git's plumbing from the private commit's tree, so no files are written.
+ * Commits are built with git's plumbing from the private commits' trees, so no files are written.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,6 +44,7 @@ const ALLOWED_EMAIL = /^git@|^crawlerrobo@gmail\.com$|@(users\.noreply\.github\.
 const EMAIL = /[\w.+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/gi;
 
 const dryRun = process.argv.includes('--dry-run');
+const eachCommit = process.argv.includes('--each-commit');
 const agent = process.env.CLAUDECODE || process.env.CODEX_SANDBOX || process.env.CODEX_SANDBOX_NETWORK_DISABLED || process.env.GO_AGENT;
 const git = (args, opts = {}) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28, ...opts });
 const tryGit = (args) => {
@@ -58,17 +61,45 @@ const stop = (problems) => {
 
 if (!dryRun && agent) stop(['publishing is the owner’s step: run it yourself after reading the dry run']);
 if (!dryRun && git(['status', '--porcelain', '--untracked-files=no']).trim()) stop(['commit or stash your changes first']);
+const isPrivate = (path) => PRIVATE.some((p) => path.startsWith(p));
+const publishedEntries = (commit) =>
+  git(['ls-tree', '-r', '-z', '--full-tree', commit])
+    .split('\0')
+    .filter(Boolean)
+    .map((line) => {
+      const [meta, path] = line.split('\t');
+      const [mode, type, hash] = meta.split(' ');
+      return { mode, type, hash, path };
+    })
+    .filter((e) => !isPrivate(e.path));
 const source = git(['rev-parse', 'HEAD']).trim();
-const entries = git(['ls-tree', '-r', '-z', '--full-tree', source])
-  .split('\0')
-  .filter(Boolean)
-  .map((line) => {
-    const [meta, path] = line.split('\t');
-    const [mode, type, hash] = meta.split(' ');
-    return { mode, type, hash, path };
-  });
-const published = entries.filter((e) => !PRIVATE.some((p) => e.path.startsWith(p)));
-const left = entries.length - published.length;
+const published = publishedEntries(source);
+const left = git(['ls-tree', '-r', '--name-only', '--full-tree', source]).split('\n').filter(Boolean).length - published.length;
+const tip = tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${BRANCH}`]);
+
+/**
+ * The private commits to publish: HEAD alone, squashed, or with --each-commit every commit since the source the
+ * last publish names, each as its own public commit. Commits that change only private paths are left out.
+ */
+let commits = [source];
+if (eachCommit) {
+  const last = tip && git(['log', '-1', '--format=%B', tip]).match(/^Source of ([0-9a-f]{7,40})\.$/m)?.[1];
+  const base = last && tryGit(['rev-parse', '--verify', '--quiet', `${last}^{commit}`]);
+  if (!base) stop([`--each-commit continues from an earlier publish: ${BRANCH} has none that names its source`]);
+  if (git(['merge-base', base, source]).trim() !== base)
+    stop([`the last published source ${base.slice(0, 12)} is not in the history of HEAD`]);
+  if (git(['rev-list', '--min-parents=2', `${base}..${source}`]).trim())
+    stop(['--each-commit publishes a straight history, without merges']);
+  commits = git(['rev-list', '--reverse', `${base}..${source}`])
+    .split('\n')
+    .filter(Boolean)
+    .filter((c) =>
+      git(['diff-tree', '--no-commit-id', '--name-only', '-r', c])
+        .split('\n')
+        .filter(Boolean)
+        .some((p) => !isPrivate(p)),
+    );
+}
 
 const privateTerms = tryGit(['config', 'kiban.privateTerms'])
   .split(',')
@@ -79,16 +110,24 @@ for (const term of privateTerms)
 
 const problems = [];
 const emails = new Set();
-for (const e of published) {
-  if (e.type !== 'blob') continue;
-  if (/(^|\/)\.env(\.|$)/.test(e.path)) problems.push(`${e.path}: an environment file`);
-  const buf = execFileSync('git', ['cat-file', 'blob', e.hash], { maxBuffer: 1 << 28 });
-  if (buf.includes(0)) continue;
-  const text = buf.toString('utf8');
-  for (const [pattern, what] of FORBIDDEN) if (pattern.test(text)) problems.push(`${e.path}: ${what}`);
-  // The lockfile names package authors, as published on npm.
-  if (e.path === 'package-lock.json') continue;
-  for (const m of text.matchAll(EMAIL)) if (!ALLOWED_EMAIL.test(m[0])) emails.add(`${e.path}: ${m[0]}`);
+const checkText = (where, text, withEmails = true) => {
+  for (const [pattern, what] of FORBIDDEN) if (pattern.test(text)) problems.push(`${where}: ${what}`);
+  if (withEmails) for (const m of text.matchAll(EMAIL)) if (!ALLOWED_EMAIL.test(m[0])) emails.add(`${where}: ${m[0]}`);
+};
+// Every published tree is checked, so a secret added and removed again since the last publish is refused too.
+const checked = new Set();
+for (const commit of commits) {
+  const where = (path) => (eachCommit ? `${commit.slice(0, 12)} ${path}` : path);
+  if (eachCommit) checkText(where('message'), git(['log', '-1', '--format=%B', commit]));
+  for (const e of commit === source ? published : publishedEntries(commit)) {
+    if (/(^|\/)\.env(\.|$)/.test(e.path)) problems.push(`${where(e.path)}: an environment file`);
+    if (e.type !== 'blob' || checked.has(e.hash)) continue;
+    checked.add(e.hash);
+    const buf = execFileSync('git', ['cat-file', 'blob', e.hash], { maxBuffer: 1 << 28 });
+    if (buf.includes(0)) continue;
+    // The lockfile names package authors, as published on npm.
+    checkText(where(e.path), buf.toString('utf8'), e.path !== 'package-lock.json');
+  }
 }
 for (const e of emails) problems.push(`${e} (an e-mail address)`);
 
@@ -99,39 +138,62 @@ if (!who)
     'set git config kiban.publicAuthor "Name <id+username@users.noreply.github.com>" (your public name and GitHub no-reply address)',
   );
 
-const tip = tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${BRANCH}`]);
 const top = (p) => (p.includes('/') ? `${p.split('/')[0]}/` : p);
 const summary = [...new Set(published.map((e) => top(e.path)))].sort();
+const subject = (c) => git(['log', '-1', '--format=%h %s', c]).trim();
 console.log(
   `From ${source.slice(0, 12)}: ${published.length} files published, ${left} kept private (${PRIVATE.join(', ')}).\n` +
     `Published: ${summary.join(' ')}\n` +
-    `Branch ${BRANCH}: ${tip ? `adds a commit after ${tip.slice(0, 12)}` : 'starts with this commit'}.`,
+    (eachCommit
+      ? `Branch ${BRANCH}: adds ${commits.length} commits after ${tip.slice(0, 12)}:\n${commits.map((c) => `  ${subject(c)}`).join('\n')}`
+      : `Branch ${BRANCH}: ${tip ? `adds a commit after ${tip.slice(0, 12)}` : 'starts with this commit'}.`),
 );
 if (problems.length) stop(problems);
 if (dryRun) {
   console.log('Dry run: the checks passed and nothing was changed.');
   process.exit(0);
 }
-
-// The tree through a scratch index, so the working tree and the real index stay as they are.
-const scratch = mkdtempSync(join(tmpdir(), 'publish-'));
-process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
-const index = join(scratch, 'index');
-const env = { ...process.env, GIT_INDEX_FILE: index };
-git(['read-tree', '--empty'], { env });
-git(['update-index', '--index-info'], { env, input: published.map((e) => `${e.mode} ${e.hash}\t${e.path}`).join('\n') + '\n' });
-const tree = git(['write-tree'], { env }).trim();
-if (tip && git(['rev-parse', `${tip}^{tree}`]).trim() === tree) {
+if (!commits.length) {
   console.log(`Nothing new: ${BRANCH} already holds this source.`);
   process.exit(0);
 }
-const version = JSON.parse(git(['show', `${source}:package.json`])).version;
-const message = `Kiban ${version}\n\nSource of ${source.slice(0, 12)}.\n`;
-const messageFile = join(index, '..', 'message');
-writeFileSync(messageFile, message);
+
+// Trees go through a scratch index, so the working tree and the real index stay as they are.
+const scratch = mkdtempSync(join(tmpdir(), 'publish-'));
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
+const index = join(scratch, 'index');
+const messageFile = join(scratch, 'message');
+const treeOf = (entries) => {
+  const env = { ...process.env, GIT_INDEX_FILE: index };
+  git(['read-tree', '--empty'], { env });
+  git(['update-index', '--index-info'], { env, input: entries.map((e) => `${e.mode} ${e.hash}\t${e.path}`).join('\n') + '\n' });
+  return git(['write-tree'], { env }).trim();
+};
 const [, name, email] = who;
-const commit = git(['commit-tree', tree, ...(tip ? ['-p', tip] : []), '-F', messageFile], {
-  env: { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email },
-}).trim();
-git(['update-ref', `refs/heads/${BRANCH}`, commit, ...(tip ? [tip] : [])]);
-console.log(`Committed ${commit.slice(0, 12)} on ${BRANCH}. Push it yourself: git push public ${BRANCH}:main`);
+const identity = { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
+let parent = tip;
+for (const commit of commits) {
+  const tree = treeOf(commit === source ? published : publishedEntries(commit));
+  if (parent && git(['rev-parse', `${parent}^{tree}`]).trim() === tree) continue;
+  const sourceOf = `Source of ${commit.slice(0, 12)}.\n`;
+  let message, dates;
+  if (eachCommit) {
+    message = `${git(['log', '-1', '--format=%B', commit]).trim()}\n\n${sourceOf}`;
+    const [authored, committed] = git(['log', '-1', '--format=%aI%n%cI', commit]).trim().split('\n');
+    dates = { GIT_AUTHOR_DATE: authored, GIT_COMMITTER_DATE: committed };
+  } else {
+    message = `Kiban ${JSON.parse(git(['show', `${commit}:package.json`])).version}\n\n${sourceOf}`;
+  }
+  writeFileSync(messageFile, message);
+  parent = git(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-F', messageFile], {
+    env: { ...process.env, ...identity, ...dates },
+  }).trim();
+}
+if (parent === tip) {
+  console.log(`Nothing new: ${BRANCH} already holds this source.`);
+  process.exit(0);
+}
+git(['update-ref', `refs/heads/${BRANCH}`, parent, ...(tip ? [tip] : [])]);
+console.log(
+  `Committed ${git(['rev-list', '--count', ...(tip ? [`${tip}..${parent}`] : [parent])]).trim()} on ${BRANCH}, up to ${parent.slice(0, 12)}. Push it yourself: git push public ${BRANCH}:main`,
+);
