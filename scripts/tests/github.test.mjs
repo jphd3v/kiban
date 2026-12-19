@@ -7,7 +7,7 @@ describe('GitHub remote', () => {
     assert.equal(repoFromUrl('https://github.com/jphd3v/go.git'), 'jphd3v/go');
     assert.equal(repoFromUrl('https://github.com/jphd3v/go'), 'jphd3v/go');
     assert.equal(repoFromUrl('git@github.com:jphd3v/go.git'), 'jphd3v/go');
-    assert.equal(repoFromUrl('git@github.com-jphd3v:jphd3v/go.git'), 'jphd3v/go');
+    assert.equal(repoFromUrl('git@github.com-work:jphd3v/go.git'), 'jphd3v/go');
     assert.equal(repoFromUrl('ssh://git@github.com/jphd3v/go.git'), 'jphd3v/go');
   });
 
